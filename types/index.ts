@@ -1,0 +1,77 @@
+// ─── Skill Type ───
+export type Skill = {
+  id: string;
+  name: string;
+  category: string;
+  children?: Skill[];
+  automationWeight: number;   // 0–1: how automatable
+  humanDependency: number;    // 0–1: how much human judgment needed
+  complexity: number;         // 0–1: cognitive complexity
+  repeatability: number;      // 0–1: how repetitive
+};
+
+// ─── Trend Signal ───
+export type TrendSignal = {
+  skill: string;
+  demandChange: number;         // -1 to 1 (negative = declining)
+  automationProgress: number;   // 0–1: how far AI has progressed
+};
+
+// ─── Context ───
+export type WorkType = "solo" | "team" | "manager";
+
+export type Context = {
+  workType: WorkType;
+  clientInteraction: number;   // 0–1
+  creativityLevel: number;     // 0–1
+  yearsExperience: number;
+};
+
+// ─── Analysis Input ───
+export type AnalysisInput = {
+  skills: string[];
+  proficiency: Record<string, number>;
+  context: Context;
+};
+
+// ─── Gemini Response ───
+export type GeminiResponse = {
+  summary: string;
+  reasons: string[];
+  actions: string[];
+};
+
+// ─── Scoring Output ───
+export type ScoringResult = {
+  risk: number;
+  time: number;
+  uncertainty: number;
+  confidence: number;
+  trend: "increasing" | "stable" | "decreasing";
+  riskLevel: "low" | "medium" | "high" | "critical";
+  components: {
+    automationWeight: number;
+    marketTrend: number;
+    aiGrowth: number;
+    uniquenessFactor: number;
+    humanDependency: number;
+    complexity: number;
+    repeatability: number;
+  };
+};
+
+// ─── Full Analysis Result ───
+export type AnalysisResult = ScoringResult & GeminiResponse & {
+  id?: string;
+  analyzedAt: string;
+  skills: string[];
+  proficiency: Record<string, number>;
+  context: Context;
+};
+
+// ─── Selected Skill with Proficiency ───
+export type SelectedSkill = {
+  id: string;
+  name: string;
+  proficiency: number;
+};
