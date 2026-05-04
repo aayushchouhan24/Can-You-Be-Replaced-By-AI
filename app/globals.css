@@ -133,32 +133,32 @@ h1, h2, h3, h4, h5, h6 {
 
 .fun-card-blue {
   background: #EBF0FF;
-  border-color: #C5D2F5;
-  box-shadow: 0 4px 0 0 #C5D2F5;
+  border-color: var(--fun-blue);
+  box-shadow: 0 4px 0 0 var(--fun-blue);
 }
 
 .fun-card-yellow {
   background: #FFF8E0;
-  border-color: #F5E6A3;
-  box-shadow: 0 4px 0 0 #F5E6A3;
+  border-color: var(--fun-yellow);
+  box-shadow: 0 4px 0 0 var(--fun-yellow);
 }
 
 .fun-card-green {
   background: #E0FFF5;
-  border-color: #A3F5D8;
-  box-shadow: 0 4px 0 0 #A3F5D8;
+  border-color: var(--fun-green);
+  box-shadow: 0 4px 0 0 var(--fun-green);
 }
 
 .fun-card-coral {
   background: #FFF0F3;
-  border-color: #F5C5CE;
-  box-shadow: 0 4px 0 0 #F5C5CE;
+  border-color: var(--fun-coral);
+  box-shadow: 0 4px 0 0 var(--fun-coral);
 }
 
 .fun-card-purple {
   background: #F3EFFF;
-  border-color: #D5C5F5;
-  box-shadow: 0 4px 0 0 #D5C5F5;
+  border-color: var(--fun-purple);
+  box-shadow: 0 4px 0 0 var(--fun-purple);
 }
 
 /* ── Speech Bubble ── */

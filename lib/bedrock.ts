@@ -4,13 +4,13 @@ import {
 } from "@aws-sdk/client-bedrock-runtime";
 import type { ScoringResult } from "@/types";
 
-// Claude Sonnet 4.6 — global inference profile
+// Defaulting to the global profile, but will use your ENV if set
 const MODEL_ID =
   process.env.BEDROCK_MODEL_ID ||
   "global.anthropic.claude-sonnet-4-6";
 
 const bedrock = new BedrockRuntimeClient({
-  region: process.env.AWS_REGION || "us-east-1",
+  region: process.env.AWS_REGION || "ap-south-2",
   credentials: {
     accessKeyId: process.env.AWS_ACCESS_KEY_ID || "",
     secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "",
@@ -23,10 +23,11 @@ export interface ClaudeAnalysisResult {
     summary: string;
     reasons: string[];
     actions: string[];
+    news: string[];
   };
 }
 
-// ─── Helper: Call Claude ───
+// ─── Helper: Call Claude (via AWS SDK) ───
 async function callClaude(system: string, prompt: string, maxTokens = 3000): Promise<string | null> {
   try {
     const command = new ConverseCommand({
@@ -45,47 +46,7 @@ async function callClaude(system: string, prompt: string, maxTokens = 3000): Pro
 }
 
 // ════════════════════════════════════════════════════════════
-// STEP 1: DEEP RESEARCH — Claude investigates each skill
-// ════════════════════════════════════════════════════════════
-async function researchSkills(skills: string[]): Promise<string | null> {
-  console.log("[Bedrock] Step 1 — Researching skills...");
-
-  const system = `You are an AI industry research analyst. Your job is to provide FACTUAL, SPECIFIC, CURRENT information about how AI is impacting professional skills. 
-
-You must cite REAL tools, REAL companies, REAL capabilities. Do NOT make up facts. If you're unsure about something, say so. Your research must be grounded in reality.`;
-
-  const prompt = `Research the following professional skills and provide a detailed briefing on AI's REAL-WORLD impact on each one:
-
-Skills to research: ${skills.join(", ")}
-
-For EACH skill, provide:
-
-1. **AI Tools That Do This Work Today**
-   - Name specific tools (Cursor, Copilot, Devin, Claude, GPT-4, v0, Bolt, Midjourney, Suno, Runway, Lovable, etc.)
-   - What exactly can they do? What can't they do?
-   - What accuracy/quality level do they achieve compared to a human expert?
-
-2. **Current Market Reality**
-   - Are companies actually hiring for this skill? Growing or shrinking demand?
-   - Are companies replacing workers with AI or augmenting them?
-   - Any major layoffs or hiring freezes related to AI in this domain?
-
-3. **Recent News & Facts**
-   - Any major AI breakthroughs in the last 12 months affecting this skill?
-   - Company announcements, product launches, or industry shifts?
-   - Real statistics or reports about AI adoption in this field?
-
-4. **What AI Still Cannot Do**
-   - Where does AI fail or produce unreliable results?
-   - What parts of this skill require human judgment, creativity, or physical presence?
-
-Be SPECIFIC. Use real tool names, real company names, real numbers. No vague generalities.`;
-
-  return await callClaude(system, prompt, 4000);
-}
-
-// ════════════════════════════════════════════════════════════
-// STEP 2: ANALYSIS — Claude scores based on the research
+// STEP 1: ANALYSIS — Claude scores based on the research
 // ════════════════════════════════════════════════════════════
 async function analyzeWithResearch(
   skills: string[],
@@ -105,7 +66,7 @@ async function analyzeWithResearch(
 
   const system = `You are an AI career risk analyst. You have been given REAL research data about the user's skills. Use ONLY this research to form your assessment. Be brutally honest but fair. Address the user directly.`;
 
-  const prompt = `Based on the research below, analyze this person's AI replacement risk.
+  const prompt = `Based on the research below, analyze this person's AI replacement risk and extract the LATEST industry news (2025-2026) related to their skills.
 
 <research_data>
 ${research}
@@ -147,8 +108,9 @@ Return ONLY valid JSON:
   "confidence": <integer 40-92>,
   "summary": "<3-4 sentences. Address them directly. Cite specific AI tools and real facts from the research.>",
   "reasons": ["<5-6 reasons citing specific tools, news, and facts from the research>"],
-  "actions": ["<5-6 specific actionable advice based on their skill level and the research>"]
-}`;
+  "actions": ["<5-6 specific actionable advice based on their skill level and the research>"],
+  "news": ["<3-4 headlines of LATEST industry news (2025-2026) related specifically to their skills and AI impact>"]
+} `;
 
   const text = await callClaude(system, prompt, 2500);
   if (!text) return null;
@@ -200,6 +162,7 @@ Return ONLY valid JSON:
         summary: typeof parsed.summary === "string" ? parsed.summary : "Analysis completed.",
         reasons: Array.isArray(parsed.reasons) ? parsed.reasons.slice(0, 6) : [],
         actions: Array.isArray(parsed.actions) ? parsed.actions.slice(0, 7) : [],
+        news: Array.isArray(parsed.news) ? parsed.news.slice(0, 5) : [],
       },
     };
   } catch (parseError) {
@@ -212,6 +175,8 @@ Return ONLY valid JSON:
 // ════════════════════════════════════════════════════════════
 // MAIN: Two-step pipeline — Research → Analyze
 // ════════════════════════════════════════════════════════════
+import { fetchWebResearch } from "@/lib/gemini";
+
 export async function getClaudeAnalysis(
   skills: string[],
   proficiency: Record<string, number>,
@@ -222,13 +187,14 @@ export async function getClaudeAnalysis(
     yearsExperience: number;
   }
 ): Promise<ClaudeAnalysisResult | null> {
-  // Step 1: Research each skill deeply
-  const research = await researchSkills(skills);
+  // Step 1: Research each skill deeply using the live internet
+  console.log("[Bedrock] Calling Gemini Internet Search...");
+  const research = await fetchWebResearch(skills);
   if (!research) {
-    console.error("[Bedrock] Research step failed");
+    console.error("[Bedrock] Internet Research step failed");
     return null;
   }
-  console.log(`[Bedrock] ✓ Research complete (${research.length} chars)`);
+  console.log(`[Bedrock] ✓ Real-world Research complete (${research.length} chars)`);
 
   // Step 2: Analyze with the research data
   const result = await analyzeWithResearch(skills, proficiency, context, research);

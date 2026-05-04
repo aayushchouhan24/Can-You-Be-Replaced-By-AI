@@ -18,7 +18,7 @@ export function ResultCard({ result }: ResultCardProps) {
 
   const riskBg =
     result.riskLevel === "critical" ? "fun-card-coral"
-    : result.riskLevel === "high" ? "bg-[#FFF5E6] border-[#F5DBA3]"
+    : result.riskLevel === "high" ? "bg-[#FFF5E6] border-[var(--fun-orange)] shadow-[0_4px_0_0_var(--fun-orange)]"
     : result.riskLevel === "medium" ? "fun-card-yellow"
     : "fun-card-green";
 
@@ -38,7 +38,7 @@ export function ResultCard({ result }: ResultCardProps) {
         initial={{ opacity: 0, scale: 0.8 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ type: "spring", duration: 0.6 }}
-        className="fun-card p-5 flex items-center gap-5"
+        className={`fun-card ${riskBg} p-5 flex items-center gap-5`}
       >
         <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0">
           <Image
@@ -106,12 +106,17 @@ export function ResultCard({ result }: ResultCardProps) {
             {result.riskLevel.toUpperCase()}
           </span>
           <div className="mt-3 flex items-center gap-2">
-            <div className="flex-1 h-2 bg-[var(--muted)] rounded-full overflow-hidden border border-[var(--border)]">
+            <div className="flex-1 h-3 bg-white rounded-full overflow-hidden border-2 border-[var(--border)]">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${result.confidence}%` }}
                 transition={{ delay: 0.4, duration: 0.8 }}
-                className="h-full bg-gradient-to-r from-[var(--fun-blue)] to-[var(--fun-purple)] rounded-full"
+                className={`h-full rounded-r-full ${
+                  result.riskLevel === "critical" ? "bg-[var(--fun-coral)]"
+                  : result.riskLevel === "high" ? "bg-[var(--fun-orange)]"
+                  : result.riskLevel === "medium" ? "bg-[var(--fun-yellow)]"
+                  : "bg-[var(--fun-green)]"
+                }`}
               />
             </div>
             <span className="text-xs text-[var(--muted-foreground)] font-bold tabular-nums">{result.confidence}%</span>

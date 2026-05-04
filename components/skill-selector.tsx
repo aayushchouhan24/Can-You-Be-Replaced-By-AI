@@ -85,7 +85,7 @@ export function SkillSelector({ showErrors = false }: SkillSelectorProps) {
             <Star className="w-3.5 h-3.5" /> Your skills · {skills.length}
           </p>
 
-          <div className="flex flex-wrap gap-2 pb-0.5 max-h-[35vh] overflow-y-auto pr-2 custom-scrollbar">
+          <div className="flex flex-wrap gap-3 p-3 -m-3 max-h-[35vh] overflow-y-auto custom-scrollbar">
             <AnimatePresence mode="popLayout">
               {skills.map((skill) => {
                 const level = proficiency[skill] ?? 0;
@@ -103,11 +103,11 @@ export function SkillSelector({ showErrors = false }: SkillSelectorProps) {
                     transition={{ duration: 0.2, type: "spring" }}
                     className={`flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 transition-all ${categoryClass} ${
                       showRedBorder
-                        ? "border-[var(--fun-coral)] bg-[#FFF0F3]"
+                        ? "border-[#DC2626] bg-[#FEF2F2] shadow-[0_0_12px_2px_rgba(220,38,38,0.6)] animate-pulse"
                         : "border-[var(--cat)] bg-[var(--cat-bg)] shadow-[0_2px_0_0_var(--cat)]"
                     }`}
                   >
-                    <span className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--cat-text)' }}>{skill}</span>
+                    <span className="text-xs font-bold whitespace-nowrap" style={{ color: showRedBorder ? '#DC2626' : 'var(--cat-text)' }}>{skill}</span>
 
                     <div className="flex gap-0.5 shrink-0 bg-white/60 rounded-lg p-0.5 ml-1">
                       {[1, 2, 3, 4, 5].map((n) => (
@@ -195,7 +195,7 @@ export function SkillSelector({ showErrors = false }: SkillSelectorProps) {
                 <span className="w-2 h-2 rounded-full" style={{ background: 'var(--cat)' }} />
                 {category}
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2.5 p-1">
                 {categorySkills.map((skill) => {
                   const isSelected = skills.includes(skill.name);
                   return (

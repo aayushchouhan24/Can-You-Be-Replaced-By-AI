@@ -39,6 +39,7 @@ export type GeminiResponse = {
   summary: string;
   reasons: string[];
   actions: string[];
+  news: string[];
 };
 
 // ─── Scoring Output ───

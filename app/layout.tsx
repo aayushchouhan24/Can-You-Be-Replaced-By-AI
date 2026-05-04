@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Outfit, Nunito } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -29,6 +30,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${outfit.variable} ${nunito.variable} antialiased min-h-screen`}>
         {children}
+        <Toaster position="top-center" richColors theme="light" />
       </body>
     </html>
   );

@@ -1,17 +1,13 @@
 import { GoogleGenAI } from "@google/genai";
-import type { GeminiResponse, ScoringResult } from "@/types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
-
-// ─── Step 1: Web Research (Gemini + Google Search grounding) ───
-export async function fetchWebResearch(skills: string[]): Promise<string | null> {
-  try {
-    const skillList = skills.join(", ");
-    const prompt = `Search the web and gather real, current information about AI automation impact on these professional skills: ${skillList}
+// ─── Step 1: Web Research (Robust Multi-Model & Multi-Key Fallback) ───
+export async function fetchWebResearch(skills: string[]): Promise<string> {
+  const skillList = skills.join(", ");
+  const prompt = `Search the web and gather real, current information about AI automation impact on these professional skills: ${skillList}
 
 Find and summarize:
 1. Specific AI tools that currently automate or assist with each skill (Cursor, Copilot, Devin, v0, Claude, GPT-4, Bolt, Midjourney, etc.)
-2. Recent news (2024-2026) about AI replacing workers in these fields
+2. Recent news (2025-2026) about AI replacing workers in these fields
 3. Current job market trends — are these roles growing or shrinking?
 4. Major AI breakthroughs in the last 12 months affecting these skills
 5. What percentage of work in these roles can AI handle vs humans?
@@ -19,27 +15,48 @@ Find and summarize:
 
 Be specific with facts, tool names, company announcements, and real numbers.`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
-      contents: prompt,
-      config: {
-        tools: [{ googleSearch: {} }],
-        temperature: 0.3,
-      },
-    });
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3-flash", "gemini-2.0-flash-lite"];
+  const keys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY2].filter(Boolean) as string[];
 
-    const text = response.text ?? "";
-    if (!text || text.length < 50) return null;
-    console.log(`[Gemini] Web research gathered: ${text.length} chars`);
-    return text;
-  } catch (error: unknown) {
-    if (error && typeof error === "object" && "status" in error && (error as { status: number }).status === 429) {
-      console.warn("[Gemini] Rate limited (429) — skipping web research");
-      return null;
-    }
-    console.error("[Gemini] Web research error:", error);
-    return null;
+  if (keys.length === 0) {
+    throw new Error("SERVER DOWN - No Gemini API keys configured.");
   }
+
+  for (const key of keys) {
+    const aiClient = new GoogleGenAI({ apiKey: key });
+    
+    for (const modelName of models) {
+      try {
+        console.log(`[Gemini] Attempting web research with ${modelName}...`);
+        const response = await aiClient.models.generateContent({
+          model: modelName,
+          contents: prompt,
+          config: {
+            tools: [{ googleSearch: {} }],
+            temperature: 0.3,
+          },
+        });
+
+        const text = response.text ?? "";
+        if (text && text.length >= 50) {
+          console.log(`[Gemini] ✓ Web research successful using ${modelName}`);
+          return text;
+        }
+      } catch (error: unknown) {
+        // If it's a model not found or invalid model, we just continue to next model
+        const err = error as { message?: string };
+        const errMessage = err?.message?.toLowerCase() || "";
+        if (errMessage.includes("not found") || errMessage.includes("invalid")) {
+          continue;
+        }
+        
+        // If it's a rate limit (429), we might want to try the next key or next model
+        console.warn(`[Gemini] ${modelName} failed or rate limited. Trying next option...`);
+      }
+    }
+  }
+
+  throw new Error("SERVER DOWN - All AI models and keys exhausted. Internet search unavailable.");
 }
 
 // ─── Build the deep analysis prompt (shared between Gemini and Bedrock) ───
@@ -156,147 +173,7 @@ Return ONLY valid JSON:
 }`;
 }
 
-// ─── Gemini standalone analysis (with or without web research) ───
-export async function getAIResearchAnalysis(
-  skills: string[],
-  proficiency: Record<string, number>,
-  context: { workType: string; clientInteraction: number; creativityLevel: number; yearsExperience: number },
-  webResearch?: string
-): Promise<{
-  scores: ScoringResult;
-  explanation: GeminiResponse;
-} | null> {
-  const prompt = buildAnalysisPrompt(skills, proficiency, context, webResearch);
 
-  // Try up to 2 times with a delay for rate limits
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-2.0-flash",
-        contents: prompt,
-        config: {
-          tools: webResearch ? undefined : [{ googleSearch: {} }],
-          temperature: 0.6,
-        },
-      });
-
-    const text = response.text ?? "";
-    let jsonStr = text;
-    const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (fenceMatch) jsonStr = fenceMatch[1].trim();
-    else {
-      const s = text.indexOf("{"), e = text.lastIndexOf("}");
-      if (s !== -1 && e !== -1) jsonStr = text.substring(s, e + 1);
-    }
-
-    const parsed = JSON.parse(jsonStr);
-    const risk = Math.max(12, Math.min(95, Math.round(parsed.risk ?? 55)));
-    const time = Math.max(0.5, Math.min(8, Math.round((parsed.time ?? 4) * 10) / 10));
-    const confidence = Math.max(40, Math.min(92, Math.round(parsed.confidence ?? 65)));
-
-    const validLevels = ["low", "medium", "high", "critical"];
-    const riskLevel = validLevels.includes(parsed.riskLevel)
-      ? (parsed.riskLevel as "low" | "medium" | "high" | "critical")
-      : risk >= 65 ? "critical" : risk >= 45 ? "high" : risk >= 25 ? "medium" : "low";
-    const validTrends = ["increasing", "stable", "decreasing"];
-    const trend = validTrends.includes(parsed.trend)
-      ? (parsed.trend as "increasing" | "stable" | "decreasing")
-      : "increasing";
-
-    const scores: ScoringResult = {
-      risk, time,
-      uncertainty: Math.round(time * 0.3 * 10) / 10,
-      confidence, trend, riskLevel,
-      components: {
-        automationWeight: Math.round((risk / 100) * 100) / 100,
-        marketTrend: trend === "increasing" ? 0.7 : trend === "stable" ? 0.5 : 0.3,
-        aiGrowth: risk > 65 ? 0.75 : risk > 45 ? 0.55 : 0.3,
-        uniquenessFactor: Math.round(((100 - risk) / 150) * 100) / 100,
-        humanDependency: Math.round((1 - risk / 120) * 100) / 100,
-        complexity: Math.round((time / 8) * 100) / 100,
-        repeatability: Math.round((risk / 110) * 100) / 100,
-      },
-    };
-
-    return {
-      scores,
-      explanation: {
-        summary: parsed.summary || "Your skills face AI disruption risk.",
-        reasons: Array.isArray(parsed.reasons) ? parsed.reasons : ["AI is advancing in this domain."],
-        actions: Array.isArray(parsed.actions) ? parsed.actions : ["Start adapting now."],
-      },
-    };
-    } catch (error: unknown) {
-      const is429 = error && typeof error === "object" && "status" in error && (error as { status: number }).status === 429;
-      if (is429 && attempt < 2) {
-        console.warn("[Gemini] Rate limited, retrying in 3s...");
-        await new Promise((r) => setTimeout(r, 3000));
-        continue;
-      }
-      console.error("[Gemini] Analysis error:", error);
-      return null;
-    }
-  }
-  return null;
-}
 
 // ─── Export the prompt builder for Bedrock to reuse ───
 export { buildAnalysisPrompt };
-
-// ─── Last resort fallback explanation ───
-export async function getGeminiExplanation(
-  skills: string[],
-  scores: ScoringResult
-): Promise<GeminiResponse> {
-  try {
-    const prompt = `You are an AI workforce analyst. Explain this risk assessment honestly.
-
-Skills: ${skills.join(", ")}
-Risk: ${scores.risk}% | Time: ${scores.time}y | Level: ${scores.riskLevel.toUpperCase()} | Trend: ${scores.trend}
-
-Return ONLY JSON: { "summary": "<2-3 honest sentences>", "reasons": ["<4-6 specific reasons>"], "actions": ["<5-7 specific steps>"] }`;
-
-    const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
-      contents: prompt,
-      config: { temperature: 0.7 },
-    });
-
-    const text = response.text ?? "";
-    let jsonStr = text;
-    const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (fenceMatch) jsonStr = fenceMatch[1].trim();
-    else {
-      const s = text.indexOf("{"), e = text.lastIndexOf("}");
-      if (s !== -1 && e !== -1) jsonStr = text.substring(s, e + 1);
-    }
-    const parsed = JSON.parse(jsonStr);
-    return {
-      summary: parsed.summary || "Your skills face AI disruption risk.",
-      reasons: Array.isArray(parsed.reasons) ? parsed.reasons : ["AI is advancing in this domain."],
-      actions: Array.isArray(parsed.actions) ? parsed.actions : ["Start adapting now."],
-    };
-  } catch {
-    return generateFallbackResponse(skills, scores);
-  }
-}
-
-function generateFallbackResponse(skills: string[], scores: ScoringResult): GeminiResponse {
-  const riskAdj = scores.risk > 60 ? "significant" : scores.risk > 40 ? "moderate" : "manageable";
-  return {
-    summary: `Your skill set in ${skills.slice(0, 3).join(", ")}${skills.length > 3 ? ` and ${skills.length - 3} others` : ""} faces ${riskAdj} AI displacement risk at ${scores.risk}%. Tools like Cursor, Copilot, and Claude are actively developing capabilities in your domain.`,
-    reasons: [
-      `AI coding tools are writing production code in ${skills[0] || "your stack"} with increasing quality.`,
-      `${(scores.components.automationWeight * 100).toFixed(0)}% of tasks in your domain have automation potential.`,
-      `Market demand is ${scores.trend === "increasing" ? "shifting rapidly" : "showing pressure"} as companies adopt AI tools.`,
-      `New AI models release weekly, each narrowing the gap between AI output and human work.`,
-    ],
-    actions: [
-      "Move beyond implementation — focus on architecture, design decisions, and system thinking.",
-      "Learn to use AI tools as force multipliers, not threats.",
-      "Build expertise in areas AI struggles with: ambiguous requirements, stakeholder management, complex trade-offs.",
-      "Create visibility for your unique value — soft skills, domain knowledge, leadership.",
-      "Stay current with AI capabilities so you can leverage them, not compete with them.",
-    ],
-  };
-}

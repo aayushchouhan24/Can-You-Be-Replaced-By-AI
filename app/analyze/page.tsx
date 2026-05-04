@@ -9,8 +9,9 @@ import { ContextForm } from "@/components/context-form";
 import { ResultCard } from "@/components/result-card";
 import { ExplanationSection } from "@/components/explanation-section";
 import { ActionSection } from "@/components/action-section";
-import { WhatIfSimulator } from "@/components/what-if-simulator";
+import { NewsSection } from "@/components/news-section";
 import { useAnalyzerStore } from "@/store/useAnalyzerStore";
+import { toast } from "sonner";
 import {
   ArrowLeft, ArrowRight, Loader2, Share2, RotateCcw,
 } from "lucide-react";
@@ -56,18 +57,27 @@ export default function AnalyzePage() {
   const [validationError, setValidationError] = useState("");
   const [showValidation, setShowValidation] = useState(false);
 
-  // Skip welcome screen — redirect step 0 → 1
+  const [hasHydrated, setHasHydrated] = useState(false);
+
   useEffect(() => {
-    if (step === 0) setStep(1);
-  }, [step, setStep]);
+    useAnalyzerStore.persist.rehydrate();
+    setHasHydrated(true);
+  }, []);
+
+  // Skip welcome screen — redirect step 0 → 1 only after hydration
+  useEffect(() => {
+    if (hasHydrated && step === 0) setStep(1);
+  }, [step, setStep, hasHydrated]);
 
   const handleContinue = () => {
     if (skills.length === 0) {
       setValidationError("Hey! Pick at least one skill first 😅");
+      toast.error("Hey! Pick at least one skill first 😅");
       return;
     }
     if (!allSkillsRated()) {
       setValidationError("Rate all your skills before we continue! ⭐");
+      toast.error("Please rate all your selected skills! Missing skills are highlighted in red.", { duration: 4000 });
       setShowValidation(true);
       return;
     }
@@ -137,12 +147,12 @@ export default function AnalyzePage() {
 
       {/* ── Step 2: Context ── */}
       {step === 2 && (
-        <div className="min-h-screen pt-16">
+        <div className="min-h-screen flex flex-col pt-16">
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
-            className="w-full px-4 sm:px-6 lg:px-8 py-4 max-w-4xl mx-auto"
+            className="w-full flex-1 px-4 sm:px-6 lg:px-8 py-4"
           >
             {/* Top bar */}
             <div className="flex items-center justify-between mb-5">
@@ -187,12 +197,12 @@ export default function AnalyzePage() {
 
       {/* ── Step 3: Results ── */}
       {step === 3 && result && (
-        <div className="min-h-screen pt-16">
+        <div className="min-h-screen flex flex-col pt-16">
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
-            className="w-full px-4 sm:px-6 lg:px-8 py-4 pb-12 space-y-5 max-w-5xl mx-auto"
+            className="w-full flex-1 px-4 sm:px-6 lg:px-8 py-4 pb-12 space-y-5"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
               <div>
@@ -221,6 +231,9 @@ export default function AnalyzePage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               <ExplanationSection result={result} />
+              <NewsSection result={result} />
+            </div>
+            <div className="mt-5">
               <ActionSection result={result} />
             </div>
 
@@ -232,7 +245,7 @@ export default function AnalyzePage() {
               <RiskCharts result={result} />
             </Suspense>
 
-            <WhatIfSimulator />
+
           </motion.div>
         </div>
       )}
