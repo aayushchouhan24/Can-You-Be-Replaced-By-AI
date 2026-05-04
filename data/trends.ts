@@ -64,6 +64,29 @@ export const trendSignals: TrendSignal[] = [
   { skill: "user-research", demandChange: 0.2, automationProgress: 0.2 },
   { skill: "design-systems", demandChange: 0.15, automationProgress: 0.35 },
   { skill: "prototyping", demandChange: 0.05, automationProgress: 0.45 },
+
+  // ROBOTICS & HARDWARE
+  { skill: "robotics", demandChange: 0.35, automationProgress: 0.1 },
+  { skill: "ros", demandChange: 0.25, automationProgress: 0.15 },
+  { skill: "robot-kinematics", demandChange: 0.2, automationProgress: 0.1 },
+  { skill: "motion-planning", demandChange: 0.25, automationProgress: 0.15 },
+  { skill: "electronics", demandChange: 0.1, automationProgress: 0.1 },
+  { skill: "pcb-design", demandChange: 0.1, automationProgress: 0.15 },
+  { skill: "circuit-design", demandChange: 0.05, automationProgress: 0.1 },
+  { skill: "signal-processing", demandChange: 0.15, automationProgress: 0.2 },
+  { skill: "iot", demandChange: 0.3, automationProgress: 0.2 },
+  { skill: "mqtt-protocols", demandChange: 0.2, automationProgress: 0.25 },
+  { skill: "sensor-fusion", demandChange: 0.25, automationProgress: 0.15 },
+  { skill: "arduino", demandChange: 0.05, automationProgress: 0.3 },
+  { skill: "raspberry-pi", demandChange: 0.1, automationProgress: 0.25 },
+  { skill: "plc", demandChange: 0.05, automationProgress: 0.15 },
+  { skill: "fpga", demandChange: 0.15, automationProgress: 0.1 },
+  { skill: "drone-tech", demandChange: 0.3, automationProgress: 0.15 },
+  { skill: "3d-printing", demandChange: 0.2, automationProgress: 0.25 },
+  { skill: "power-systems", demandChange: 0.1, automationProgress: 0.1 },
+  { skill: "control-systems", demandChange: 0.15, automationProgress: 0.15 },
+  { skill: "vlsi", demandChange: 0.2, automationProgress: 0.1 },
+  { skill: "telecom", demandChange: 0.1, automationProgress: 0.2 },
 ];
 
 // Helper: find trend for a skill

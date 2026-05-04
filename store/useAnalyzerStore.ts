@@ -4,7 +4,7 @@ import type { Context, AnalysisResult } from "@/types";
 interface AnalyzerState {
   // ─── Input State ───
   skills: string[];
-  proficiency: Record<string, number>;
+  proficiency: Record<string, number>; // 0 = unset, 1-7 = rating
   context: Context;
   step: number;
 
@@ -22,12 +22,13 @@ interface AnalyzerState {
   analyze: () => Promise<void>;
   reset: () => void;
   loadResult: (result: AnalysisResult) => void;
+  allSkillsRated: () => boolean;
 }
 
 const defaultContext: Context = {
   workType: "solo",
-  clientInteraction: 0.3,
-  creativityLevel: 0.5,
+  clientInteraction: 2,
+  creativityLevel: 3,
   yearsExperience: 3,
 };
 
@@ -45,7 +46,7 @@ export const useAnalyzerStore = create<AnalyzerState>((set, get) => ({
     if (!skills.includes(skill)) {
       set({
         skills: [...skills, skill],
-        proficiency: { ...proficiency, [skill]: 25 },
+        proficiency: { ...proficiency, [skill]: 0 }, // 0 = unset, must pick 1-7
       });
     }
   },
@@ -72,6 +73,12 @@ export const useAnalyzerStore = create<AnalyzerState>((set, get) => ({
 
   setStep: (step: number) => set({ step }),
 
+  allSkillsRated: () => {
+    const { skills, proficiency } = get();
+    if (skills.length === 0) return false;
+    return skills.every((s) => (proficiency[s] ?? 0) >= 1);
+  },
+
   analyze: async () => {
     const { skills, proficiency, context } = get();
     if (skills.length === 0) {
@@ -79,13 +86,27 @@ export const useAnalyzerStore = create<AnalyzerState>((set, get) => ({
       return;
     }
 
+    // Convert 1-5 proficiency to 0-100 for the API
+    const profPercent: Record<string, number> = {};
+    for (const [key, val] of Object.entries(proficiency)) {
+      profPercent[key] = Math.round((val / 5) * 100);
+    }
+
+    // Convert 1-5 context to 0-1 for the API
+    const apiContext = {
+      workType: context.workType,
+      clientInteraction: context.clientInteraction / 5,
+      creativityLevel: context.creativityLevel / 5,
+      yearsExperience: context.yearsExperience,
+    };
+
     set({ isLoading: true, error: null });
 
     try {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ skills, proficiency, context }),
+        body: JSON.stringify({ skills, proficiency: profPercent, context: apiContext }),
       });
 
       if (!response.ok) {
@@ -96,7 +117,6 @@ export const useAnalyzerStore = create<AnalyzerState>((set, get) => ({
       const result = await response.json() as AnalysisResult;
       set({ result, step: 3 });
 
-      // Save to localStorage
       try {
         localStorage.setItem("lastAnalysis", JSON.stringify(result));
       } catch { /* ignore storage errors */ }

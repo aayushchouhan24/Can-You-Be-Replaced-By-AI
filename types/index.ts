@@ -22,8 +22,8 @@ export type WorkType = "solo" | "team" | "manager";
 
 export type Context = {
   workType: WorkType;
-  clientInteraction: number;   // 0–1
-  creativityLevel: number;     // 0–1
+  clientInteraction: number;   // 1–5
+  creativityLevel: number;     // 1–5
   yearsExperience: number;
 };
 

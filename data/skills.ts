@@ -218,10 +218,7 @@ export const skillsDatabase: Skill[] = [
     automationWeight: 0.25, humanDependency: 0.8, complexity: 0.85, repeatability: 0.2,
   },
   // BUSINESS
-  {
-    id: "customer-support", name: "Customer Support", category: "Service",
-    automationWeight: 0.75, humanDependency: 0.35, complexity: 0.3, repeatability: 0.8,
-  },
+
   {
     id: "sales", name: "Sales / Business Development", category: "Business",
     automationWeight: 0.35, humanDependency: 0.8, complexity: 0.6, repeatability: 0.3,
@@ -229,6 +226,78 @@ export const skillsDatabase: Skill[] = [
   {
     id: "consulting", name: "Consulting / Strategy", category: "Business",
     automationWeight: 0.25, humanDependency: 0.85, complexity: 0.8, repeatability: 0.2,
+  },
+    {
+    id: "customer-support", name: "Customer Support", category: "Business",
+    automationWeight: 0.75, humanDependency: 0.35, complexity: 0.3, repeatability: 0.8,
+  },
+  // ROBOTICS & HARDWARE
+  {
+    id: "robotics", name: "Robotics", category: "Robotics & Hardware",
+    automationWeight: 0.15, humanDependency: 0.85, complexity: 0.9, repeatability: 0.15,
+    children: [
+      { id: "ros", name: "ROS / ROS2", category: "Robotics & Hardware", automationWeight: 0.2, humanDependency: 0.8, complexity: 0.85, repeatability: 0.2 },
+      { id: "robot-kinematics", name: "Robot Kinematics", category: "Robotics & Hardware", automationWeight: 0.15, humanDependency: 0.85, complexity: 0.9, repeatability: 0.15 },
+      { id: "motion-planning", name: "Motion Planning", category: "Robotics & Hardware", automationWeight: 0.2, humanDependency: 0.8, complexity: 0.88, repeatability: 0.2 },
+    ],
+  },
+  {
+    id: "electronics", name: "Electronics", category: "Robotics & Hardware",
+    automationWeight: 0.15, humanDependency: 0.85, complexity: 0.8, repeatability: 0.2,
+    children: [
+      { id: "pcb-design", name: "PCB Design", category: "Robotics & Hardware", automationWeight: 0.2, humanDependency: 0.8, complexity: 0.8, repeatability: 0.25 },
+      { id: "circuit-design", name: "Circuit Design", category: "Robotics & Hardware", automationWeight: 0.15, humanDependency: 0.85, complexity: 0.85, repeatability: 0.2 },
+      { id: "signal-processing", name: "Signal Processing", category: "Robotics & Hardware", automationWeight: 0.25, humanDependency: 0.75, complexity: 0.85, repeatability: 0.25 },
+    ],
+  },
+  {
+    id: "iot", name: "IoT Development", category: "Robotics & Hardware",
+    automationWeight: 0.25, humanDependency: 0.75, complexity: 0.75, repeatability: 0.3,
+    children: [
+      { id: "mqtt-protocols", name: "MQTT / IoT Protocols", category: "Robotics & Hardware", automationWeight: 0.3, humanDependency: 0.65, complexity: 0.65, repeatability: 0.4 },
+      { id: "sensor-fusion", name: "Sensor Fusion", category: "Robotics & Hardware", automationWeight: 0.2, humanDependency: 0.8, complexity: 0.85, repeatability: 0.2 },
+    ],
+  },
+  {
+    id: "arduino", name: "Arduino", category: "Robotics & Hardware",
+    automationWeight: 0.35, humanDependency: 0.65, complexity: 0.5, repeatability: 0.45,
+  },
+  {
+    id: "raspberry-pi", name: "Raspberry Pi", category: "Robotics & Hardware",
+    automationWeight: 0.35, humanDependency: 0.65, complexity: 0.55, repeatability: 0.4,
+  },
+  {
+    id: "plc", name: "PLC Programming", category: "Robotics & Hardware",
+    automationWeight: 0.2, humanDependency: 0.8, complexity: 0.7, repeatability: 0.3,
+  },
+  {
+    id: "fpga", name: "FPGA / Verilog", category: "Robotics & Hardware",
+    automationWeight: 0.15, humanDependency: 0.85, complexity: 0.9, repeatability: 0.15,
+  },
+  {
+    id: "drone-tech", name: "Drone Technology", category: "Robotics & Hardware",
+    automationWeight: 0.2, humanDependency: 0.8, complexity: 0.8, repeatability: 0.2,
+  },
+  {
+    id: "3d-printing", name: "3D Printing / CAD", category: "Robotics & Hardware",
+    automationWeight: 0.3, humanDependency: 0.7, complexity: 0.65, repeatability: 0.35,
+  },
+  // ELECTRICAL ENGINEERING
+  {
+    id: "power-systems", name: "Power Systems", category: "Electrical",
+    automationWeight: 0.15, humanDependency: 0.85, complexity: 0.85, repeatability: 0.2,
+  },
+  {
+    id: "control-systems", name: "Control Systems", category: "Electrical",
+    automationWeight: 0.2, humanDependency: 0.8, complexity: 0.85, repeatability: 0.2,
+  },
+  {
+    id: "vlsi", name: "VLSI Design", category: "Electrical",
+    automationWeight: 0.15, humanDependency: 0.85, complexity: 0.9, repeatability: 0.15,
+  },
+  {
+    id: "telecom", name: "Telecommunications", category: "Electrical",
+    automationWeight: 0.25, humanDependency: 0.75, complexity: 0.8, repeatability: 0.25,
   },
 ];
 

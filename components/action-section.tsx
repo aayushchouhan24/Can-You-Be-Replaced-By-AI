@@ -9,19 +9,21 @@ interface ActionSectionProps {
 
 export function ActionSection({ result }: ActionSectionProps) {
   return (
-    <div className="rounded-md border border-zinc-800 bg-zinc-950 p-4">
-      <p className="text-xs text-zinc-500 uppercase tracking-wider font-medium mb-3">Action plan</p>
-      <ul className="space-y-2.5">
+    <div className="fun-card fun-card-green p-4">
+      <p className="text-xs text-[#008060] font-bold uppercase tracking-wider mb-3">🚀 Action plan</p>
+      <ul className="space-y-3">
         {result.actions.map((action, i) => (
           <motion.li
             key={i}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.1 * i }}
-            className="flex gap-3 text-sm text-zinc-300"
+            className="flex gap-3 text-sm text-[var(--foreground)]"
           >
-            <span className="text-zinc-600 shrink-0 mt-px">→</span>
-            <span className="leading-relaxed">{action}</span>
+            <span className="w-6 h-6 rounded-full bg-[var(--fun-green)] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm">
+              {i + 1}
+            </span>
+            <span className="leading-relaxed font-medium">{action}</span>
           </motion.li>
         ))}
       </ul>

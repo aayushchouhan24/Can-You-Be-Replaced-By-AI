@@ -7,29 +7,31 @@ interface ExplanationSectionProps {
   result: AnalysisResult;
 }
 
+const REASON_EMOJI = ["🔍", "💡", "⚡", "🎯", "🧠", "📌", "🔬", "📊"];
+
 export function ExplanationSection({ result }: ExplanationSectionProps) {
   return (
     <div className="space-y-4">
-      {/* Summary */}
-      <div className="rounded-md border border-zinc-800 bg-zinc-950 p-4">
-        <p className="text-xs text-zinc-500 uppercase tracking-wider font-medium mb-2">Summary</p>
-        <p className="text-sm text-zinc-300 leading-relaxed">{result.summary}</p>
+      {/* Summary — Speech Bubble */}
+      <div className="speech-bubble">
+        <p className="text-xs text-[var(--fun-blue)] font-bold uppercase tracking-wider mb-2">💬 Summary</p>
+        <p className="text-sm text-[var(--foreground)] leading-relaxed font-medium">{result.summary}</p>
       </div>
 
       {/* Reasons */}
-      <div className="rounded-md border border-zinc-800 bg-zinc-950 p-4">
-        <p className="text-xs text-zinc-500 uppercase tracking-wider font-medium mb-3">Why this risk level</p>
-        <ul className="space-y-2.5">
+      <div className="fun-card fun-card-blue p-4">
+        <p className="text-xs text-[var(--fun-blue)] font-bold uppercase tracking-wider mb-3">🤔 Why this risk level</p>
+        <ul className="space-y-3">
           {result.reasons.map((reason, i) => (
             <motion.li
               key={i}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.1 * i }}
-              className="flex gap-3 text-sm text-zinc-400"
+              className="flex gap-3 text-sm text-[var(--foreground)]"
             >
-              <span className="text-zinc-600 tabular-nums text-xs mt-0.5 shrink-0">{i + 1}.</span>
-              <span className="leading-relaxed">{reason}</span>
+              <span className="text-base shrink-0">{REASON_EMOJI[i % REASON_EMOJI.length]}</span>
+              <span className="leading-relaxed font-medium">{reason}</span>
             </motion.li>
           ))}
         </ul>

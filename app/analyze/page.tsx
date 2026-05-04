@@ -1,7 +1,7 @@
 "use client";
 
-import { lazy, Suspense } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { lazy, Suspense, useState, useEffect } from "react";
+import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Header } from "@/components/header";
 import { SkillSelector } from "@/components/skill-selector";
@@ -19,176 +19,223 @@ const RiskCharts = lazy(() =>
   import("@/components/risk-charts").then((mod) => ({ default: mod.RiskCharts }))
 );
 
+const STEPS = [
+  { num: 1, label: "Skills", emoji: "🎯" },
+  { num: 2, label: "Context", emoji: "💼" },
+  { num: 3, label: "Results", emoji: "📊" },
+];
+
+function StepIndicator({ current }: { current: number }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      {STEPS.map((s, i) => (
+        <div key={s.num} className="flex items-center gap-1.5">
+          <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold transition-all ${
+            current >= s.num
+              ? "bg-[var(--fun-blue)] text-white shadow-sm"
+              : "bg-[var(--muted)] text-[var(--muted-foreground)] border-2 border-[var(--border)]"
+          }`}>
+            <span>{s.emoji}</span>
+            <span className="hidden sm:inline">{s.label}</span>
+          </div>
+          {i < STEPS.length - 1 && (
+            <div className={`w-4 h-0.5 rounded-full transition-colors ${
+              current > s.num ? "bg-[var(--fun-blue)]" : "bg-[var(--border)]"
+            }`} />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function AnalyzePage() {
   const {
-    step, setStep, skills, isLoading, error, result, analyze, reset,
+    step, setStep, skills, isLoading, error, result, analyze, reset, allSkillsRated,
   } = useAnalyzerStore();
+  const [validationError, setValidationError] = useState("");
+  const [showValidation, setShowValidation] = useState(false);
+
+  // Skip welcome screen — redirect step 0 → 1
+  useEffect(() => {
+    if (step === 0) setStep(1);
+  }, [step, setStep]);
+
+  const handleContinue = () => {
+    if (skills.length === 0) {
+      setValidationError("Hey! Pick at least one skill first 😅");
+      return;
+    }
+    if (!allSkillsRated()) {
+      setValidationError("Rate all your skills before we continue! ⭐");
+      setShowValidation(true);
+      return;
+    }
+    setValidationError("");
+    setShowValidation(false);
+    setStep(2);
+  };
 
   const handleShare = async () => {
     if (!result?.id) return;
     const url = `${window.location.origin}/results/${result.id}`;
     try {
       await navigator.clipboard.writeText(url);
-      alert("Link copied!");
+      alert("Link copied! 🎉 Share it with your friends!");
     } catch {
       prompt("Copy this link:", url);
     }
   };
 
   return (
-    <div className="min-h-screen">
+    <>
       <Header />
 
-      <div className="w-full px-4 sm:px-6 lg:px-8 pt-20 sm:pt-24 pb-12 sm:pb-16">
-        {/* Step indicator */}
-        {step > 0 && step < 3 && (
-          <div className="flex items-center gap-2 mb-6 sm:mb-8">
-            {[1, 2, 3].map((s) => (
-              <div key={s} className="flex-1 sm:flex-none sm:w-10">
-                <div className={`h-1 sm:h-1.5 rounded-full transition-colors ${
-                  step >= s ? "bg-zinc-100" : "bg-zinc-800"
-                }`} />
+      {/* ── Step 1: Skills ── */}
+      {step === 1 && (
+        <div className="h-screen overflow-hidden flex flex-col pt-16">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1 flex flex-col min-h-0 px-4 sm:px-6 lg:px-8"
+          >
+            {/* Top bar */}
+            <div className="shrink-0 flex items-center justify-between py-4">
+              <div>
+                <h2 className="text-lg sm:text-xl font-extrabold text-[var(--foreground)]" style={{ fontFamily: 'var(--font-outfit)' }}>
+                  Pick your superpowers 🦸
+                </h2>
+                <p className="text-xs sm:text-sm text-[var(--muted-foreground)] font-medium">
+                  What skills do you have? Rate your level for each one!
+                </p>
               </div>
-            ))}
-            <span className="text-xs text-zinc-600 ml-2 shrink-0">
-              {step}/3
-            </span>
-          </div>
-        )}
+              <StepIndicator current={1} />
+            </div>
 
-        <AnimatePresence mode="wait">
-          {/* Step 0: Welcome */}
-          {step === 0 && (
-            <motion.div
-              key="welcome"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-            >
-              <h1 className="text-xl sm:text-2xl font-bold text-zinc-100 mb-2">Analyze your AI risk</h1>
-              <p className="text-sm text-zinc-500 mb-6 sm:mb-8">
-                Select skills, provide context, get a precise risk assessment.
-              </p>
-              <Button onClick={() => setStep(1)}>
-                Get started <ArrowRight className="h-4 w-4" />
-              </Button>
-            </motion.div>
-          )}
+            {/* Skill selector */}
+            <div className="flex-1 min-h-0">
+              <SkillSelector showErrors={showValidation} />
+            </div>
 
-          {/* Step 1: Skills */}
-          {step === 1 && (
-            <motion.div
-              key="skills"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-            >
-              <h2 className="text-base sm:text-lg font-semibold text-zinc-100 mb-1">Select your skills</h2>
-              <p className="text-sm text-zinc-500 mb-4 sm:mb-6">Choose the skills you use professionally.</p>
-
-              <SkillSelector />
-
-              <div className="flex justify-between mt-6 sm:mt-8 sticky bottom-0 py-3 bg-[#09090b]/90 backdrop-blur-sm -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 border-t border-zinc-800/50">
-                <Button variant="ghost" onClick={() => setStep(0)}>
-                  <ArrowLeft className="h-4 w-4" /> Back
-                </Button>
-                <Button onClick={() => setStep(2)} disabled={skills.length === 0}>
-                  Continue <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </motion.div>
-          )}
-
-          {/* Step 2: Context */}
-          {step === 2 && (
-            <motion.div
-              key="context"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-            >
-              <h2 className="text-base sm:text-lg font-semibold text-zinc-100 mb-1">Work context</h2>
-              <p className="text-sm text-zinc-500 mb-4 sm:mb-6">Helps improve accuracy.</p>
-
-              <div className="max-w-xl">
-                <ContextForm />
-              </div>
-
-              {error && (
-                <div className="mt-4 p-3 rounded-md border border-red-500/20 bg-red-500/5 text-sm text-red-400">
-                  {error}
-                </div>
+            {/* Bottom bar */}
+            <div className="shrink-0 py-3 border-t-2 border-[var(--border)] flex items-center justify-between bg-[var(--background)]">
+              {validationError ? (
+                <p className="text-xs text-[var(--fun-coral)] font-bold">{validationError}</p>
+              ) : (
+                <p className="text-xs text-[var(--muted-foreground)] font-semibold">
+                  {skills.length === 0 ? "No skills selected yet 👆" : `${skills.length} skill${skills.length > 1 ? "s" : ""} selected ✅`}
+                </p>
               )}
+              <Button onClick={handleContinue} disabled={skills.length === 0}>
+                Continue <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </motion.div>
+        </div>
+      )}
 
-              <div className="flex justify-between mt-6 sm:mt-8">
-                <Button variant="ghost" onClick={() => setStep(1)}>
-                  <ArrowLeft className="h-4 w-4" /> Back
-                </Button>
-                <Button onClick={analyze} disabled={isLoading}>
-                  {isLoading ? (
-                    <><Loader2 className="h-4 w-4 animate-spin" /> Analyzing...</>
-                  ) : (
-                    <>Analyze</>
-                  )}
-                </Button>
-              </div>
-            </motion.div>
-          )}
+      {/* ── Step 2: Context ── */}
+      {step === 2 && (
+        <div className="min-h-screen pt-16">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="w-full px-4 sm:px-6 lg:px-8 py-4 max-w-4xl mx-auto"
+          >
+            {/* Top bar */}
+            <div className="flex items-center justify-between mb-5">
+              <button
+                onClick={() => setStep(1)}
+                className="flex items-center gap-1.5 text-sm text-[var(--fun-blue)] hover:text-[#3651D4] font-bold transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" /> Back to skills
+              </button>
+              <StepIndicator current={2} />
+            </div>
 
-          {/* Step 3: Results */}
-          {step === 3 && result && (
-            <motion.div
-              key="results"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-4"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                <div>
-                  <h2 className="text-base sm:text-lg font-semibold text-zinc-100">Results</h2>
-                  <p className="text-xs text-zinc-600">
-                    {new Date(result.analyzedAt).toLocaleString()}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={handleShare}>
-                    <Share2 className="h-3.5 w-3.5" /> Share
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={reset}>
-                    <RotateCcw className="h-3.5 w-3.5" /> New
-                  </Button>
-                </div>
-              </div>
-
-              <p className="text-[10px] text-zinc-600 rounded border border-zinc-800 px-3 py-2">
-                ⚠ Estimates, not guaranteed outcomes. AI advancement is unpredictable.
+            <div className="mb-6">
+              <h2 className="text-lg sm:text-xl font-extrabold text-[var(--foreground)]" style={{ fontFamily: 'var(--font-outfit)' }}>
+                Tell us about your work 💼
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--muted-foreground)] font-medium">
+                This helps us give you a more accurate risk score!
               </p>
+            </div>
 
-              <ResultCard result={result} />
+            <ContextForm />
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <ExplanationSection result={result} />
-                <ActionSection result={result} />
+            {error && (
+              <div className="mt-4 p-4 rounded-xl border-2 border-[var(--fun-coral)] bg-[#FFF0F3] text-sm text-[var(--fun-coral)] font-bold">
+                😵 {error}
               </div>
+            )}
 
-              <Suspense fallback={
-                <div className="h-[200px] flex items-center justify-center">
-                  <Loader2 className="h-5 w-5 animate-spin text-zinc-600" />
-                </div>
-              }>
-                <RiskCharts result={result} />
-              </Suspense>
+            <div className="mt-8 flex justify-end">
+              <Button onClick={analyze} disabled={isLoading} size="lg">
+                {isLoading ? (
+                  <><Loader2 className="h-4 w-4 animate-spin" /> Crunching numbers... 🤖</>
+                ) : (
+                  <>Analyze my risk! 🔮 <ArrowRight className="h-4 w-4" /></>
+                )}
+              </Button>
+            </div>
+          </motion.div>
+        </div>
+      )}
 
-              <WhatIfSimulator />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
+      {/* ── Step 3: Results ── */}
+      {step === 3 && result && (
+        <div className="min-h-screen pt-16">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+            className="w-full px-4 sm:px-6 lg:px-8 py-4 pb-12 space-y-5 max-w-5xl mx-auto"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
+              <div>
+                <h2 className="text-lg sm:text-xl font-extrabold text-[var(--foreground)]" style={{ fontFamily: 'var(--font-outfit)' }}>
+                  Your AI Risk Report 📋
+                </h2>
+                <p className="text-xs text-[var(--muted-foreground)] font-medium">
+                  Analyzed on {new Date(result.analyzedAt).toLocaleString()}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={handleShare}>
+                  <Share2 className="h-3.5 w-3.5" /> Share 🔗
+                </Button>
+                <Button variant="ghost" size="sm" onClick={reset}>
+                  <RotateCcw className="h-3.5 w-3.5" /> Try again
+                </Button>
+              </div>
+            </div>
+
+            <div className="fun-card fun-card-yellow p-3 text-xs font-bold text-[#8B7300] flex items-center gap-2">
+              <span>💡</span> These are estimates based on current AI trends — not guarantees! Use them to plan ahead.
+            </div>
+
+            <ResultCard result={result} />
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <ExplanationSection result={result} />
+              <ActionSection result={result} />
+            </div>
+
+            <Suspense fallback={
+              <div className="h-[200px] flex items-center justify-center fun-card">
+                <Loader2 className="h-6 w-6 animate-spin text-[var(--fun-blue)]" />
+              </div>
+            }>
+              <RiskCharts result={result} />
+            </Suspense>
+
+            <WhatIfSimulator />
+          </motion.div>
+        </div>
+      )}
+    </>
   );
 }

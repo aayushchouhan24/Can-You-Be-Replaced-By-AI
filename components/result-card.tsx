@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { motion } from "framer-motion";
 import { AnimatedNumber } from "@/components/animated-number";
 import type { AnalysisResult } from "@/types";
@@ -10,91 +11,136 @@ interface ResultCardProps {
 
 export function ResultCard({ result }: ResultCardProps) {
   const riskColor =
-    result.riskLevel === "critical" ? "text-red-400"
-    : result.riskLevel === "high" ? "text-orange-400"
-    : result.riskLevel === "medium" ? "text-amber-400"
-    : "text-emerald-400";
+    result.riskLevel === "critical" ? "text-[var(--fun-coral)]"
+    : result.riskLevel === "high" ? "text-[var(--fun-orange)]"
+    : result.riskLevel === "medium" ? "text-[#F59E0B]"
+    : "text-[var(--fun-green)]";
 
   const riskBg =
-    result.riskLevel === "critical" ? "bg-red-500/10"
-    : result.riskLevel === "high" ? "bg-orange-500/10"
-    : result.riskLevel === "medium" ? "bg-amber-500/10"
-    : "bg-emerald-500/10";
+    result.riskLevel === "critical" ? "fun-card-coral"
+    : result.riskLevel === "high" ? "bg-[#FFF5E6] border-[#F5DBA3]"
+    : result.riskLevel === "medium" ? "fun-card-yellow"
+    : "fun-card-green";
+
+  const riskEmoji =
+    result.riskLevel === "critical" ? "🚨"
+    : result.riskLevel === "high" ? "😰"
+    : result.riskLevel === "medium" ? "🤔"
+    : "😎";
+
+  const mascotSrc =
+    result.risk <= 40 ? "/mascots/robot-happy.png" : "/mascots/robot-worried.png";
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-zinc-800 rounded-lg overflow-hidden border border-zinc-800">
-      {/* Time to Impact */}
+    <div className="space-y-4">
+      {/* Robot reaction */}
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.1 }}
-        className="bg-zinc-950 p-4 sm:p-5"
+        initial={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ type: "spring", duration: 0.6 }}
+        className="fun-card p-5 flex items-center gap-5"
       >
-        <p className="text-[10px] sm:text-xs text-zinc-500 uppercase tracking-wider mb-2">Projected impact</p>
-        <div className="flex items-baseline gap-1">
-          <AnimatedNumber value={result.time} decimals={1} className={`text-2xl sm:text-3xl font-bold ${riskColor}`} />
-          <span className="text-xs sm:text-sm text-zinc-500">yrs</span>
+        <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0">
+          <Image
+            src={mascotSrc}
+            alt="Robot reaction"
+            width={96}
+            height={96}
+            className="drop-shadow-lg animate-float"
+          />
         </div>
-        <p className="text-[10px] text-zinc-600 mt-1">±{result.uncertainty} yrs</p>
+        <div>
+          <p className="text-sm font-bold text-[var(--muted-foreground)]">The robot says...</p>
+          <p className="text-lg sm:text-xl font-extrabold text-[var(--foreground)]" style={{ fontFamily: 'var(--font-outfit)' }}>
+            {result.risk <= 30 ? "You're pretty safe! Nice job 🎉"
+            : result.risk <= 50 ? "Hmm, keep an eye on things 👀"
+            : result.risk <= 70 ? "Getting a bit risky... time to upskill! 💪"
+            : "Yikes! You should definitely take action 🚀"}
+          </p>
+        </div>
       </motion.div>
 
-      {/* Risk % */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.15 }}
-        className="bg-zinc-950 p-4 sm:p-5"
-      >
-        <p className="text-[10px] sm:text-xs text-zinc-500 uppercase tracking-wider mb-2">Risk</p>
-        <AnimatedNumber value={result.risk} suffix="%" className={`text-2xl sm:text-3xl font-bold ${riskColor}`} />
-        <p className="text-[10px] text-zinc-600 mt-1">model estimate</p>
-      </motion.div>
-
-      {/* Risk Level */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.2 }}
-        className="bg-zinc-950 p-4 sm:p-5"
-      >
-        <p className="text-[10px] sm:text-xs text-zinc-500 uppercase tracking-wider mb-2">Level</p>
-        <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${riskBg} ${riskColor}`}>
-          {result.riskLevel.toUpperCase()}
-        </span>
-        <div className="mt-2 sm:mt-3 flex items-center gap-2">
-          <div className="flex-1 h-1 bg-zinc-800 rounded-full overflow-hidden">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${result.confidence}%` }}
-              transition={{ delay: 0.4, duration: 0.8 }}
-              className="h-full bg-zinc-500 rounded-full"
-            />
+      {/* Stats grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* Time to Impact */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="fun-card fun-card-blue p-4 sm:p-5"
+        >
+          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">⏰ Projected impact</p>
+          <div className="flex items-baseline gap-1">
+            <AnimatedNumber value={result.time} decimals={1} className={`text-2xl sm:text-3xl font-black ${riskColor}`} />
+            <span className="text-sm text-[var(--muted-foreground)] font-bold">yrs</span>
           </div>
-          <span className="text-[10px] text-zinc-600 tabular-nums">{result.confidence}%</span>
-        </div>
-      </motion.div>
+          <p className="text-xs text-[var(--muted-foreground)] mt-1 font-medium">±{result.uncertainty} yrs</p>
+        </motion.div>
 
-      {/* Trend */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.25 }}
-        className="bg-zinc-950 p-4 sm:p-5"
-      >
-        <p className="text-[10px] sm:text-xs text-zinc-500 uppercase tracking-wider mb-2">Trend</p>
-        <p className={`text-sm font-medium capitalize ${
-          result.trend === "increasing" ? "text-red-400"
-          : result.trend === "decreasing" ? "text-emerald-400"
-          : "text-zinc-400"
-        }`}>
-          {result.trend}
-        </p>
-        <p className="text-[10px] text-zinc-600 mt-1">
-          {result.trend === "increasing" ? "Rapidly advancing"
-          : result.trend === "decreasing" ? "Slowing"
-          : "Steady"}
-        </p>
-      </motion.div>
+        {/* Risk % */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15 }}
+          className={`fun-card ${riskBg} p-4 sm:p-5`}
+        >
+          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">{riskEmoji} Risk</p>
+          <AnimatedNumber value={result.risk} suffix="%" className={`text-2xl sm:text-3xl font-black ${riskColor}`} />
+          <p className="text-xs text-[var(--muted-foreground)] mt-1 font-medium">model estimate</p>
+        </motion.div>
+
+        {/* Risk Level */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="fun-card p-4 sm:p-5"
+        >
+          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">📊 Level</p>
+          <span className={`inline-flex px-3 py-1 rounded-full text-xs font-bold border-2 ${
+            result.riskLevel === "critical" ? "bg-[#FFF0F3] border-[var(--fun-coral)] text-[var(--fun-coral)]"
+            : result.riskLevel === "high" ? "bg-[#FFF5E6] border-[var(--fun-orange)] text-[var(--fun-orange)]"
+            : result.riskLevel === "medium" ? "bg-[#FFF8E0] border-[#F59E0B] text-[#8B7300]"
+            : "bg-[#E0FFF5] border-[var(--fun-green)] text-[#008060]"
+          }`}>
+            {result.riskLevel.toUpperCase()}
+          </span>
+          <div className="mt-3 flex items-center gap-2">
+            <div className="flex-1 h-2 bg-[var(--muted)] rounded-full overflow-hidden border border-[var(--border)]">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${result.confidence}%` }}
+                transition={{ delay: 0.4, duration: 0.8 }}
+                className="h-full bg-gradient-to-r from-[var(--fun-blue)] to-[var(--fun-purple)] rounded-full"
+              />
+            </div>
+            <span className="text-xs text-[var(--muted-foreground)] font-bold tabular-nums">{result.confidence}%</span>
+          </div>
+        </motion.div>
+
+        {/* Trend */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25 }}
+          className="fun-card fun-card-purple p-4 sm:p-5"
+        >
+          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">📈 Trend</p>
+          <p className={`text-sm font-extrabold capitalize ${
+            result.trend === "increasing" ? "text-[var(--fun-coral)]"
+            : result.trend === "decreasing" ? "text-[var(--fun-green)]"
+            : "text-[var(--muted-foreground)]"
+          }`}>
+            {result.trend === "increasing" ? "📈 " : result.trend === "decreasing" ? "📉 " : "➡️ "}
+            {result.trend}
+          </p>
+          <p className="text-xs text-[var(--muted-foreground)] mt-1 font-medium">
+            {result.trend === "increasing" ? "AI is advancing fast here!"
+            : result.trend === "decreasing" ? "Things are calming down"
+            : "Steady pace for now"}
+          </p>
+        </motion.div>
+      </div>
     </div>
   );
 }

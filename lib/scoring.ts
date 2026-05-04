@@ -68,12 +68,17 @@ function computeAverages(
   let totalRepeatability = 0;
 
   for (const skill of skills) {
-    // Proficiency modifies the weight — higher proficiency slightly reduces automation risk
+    // Proficiency strongly modifies automation risk
+    // Expert (100%) gets 30% reduction, Beginner (0%) gets 15% increase
     const prof = (proficiency[skill.name] ?? proficiency[skill.id] ?? 25) / 100;
-    const profModifier = 1 - prof * 0.08; // 0-8% reduction — proficiency barely helps against AI
+    const profModifier = prof >= 0.8 ? 0.70        // Expert: -30%
+      : prof >= 0.6 ? 0.85                          // Advanced: -15%
+      : prof >= 0.4 ? 1.0                           // Intermediate: baseline
+      : prof >= 0.2 ? 1.10                           // Junior: +10%
+      : 1.18;                                        // Beginner: +18%
 
     totalAutomation += skill.automationWeight * profModifier;
-    totalHuman += skill.humanDependency;
+    totalHuman += skill.humanDependency * (prof >= 0.8 ? 1.15 : 1.0); // Experts are MORE human-dependent (they do things AI can't)
     totalComplexity += skill.complexity;
     totalRepeatability += skill.repeatability * profModifier;
   }
@@ -205,16 +210,21 @@ export function computeScores(
   const experienceFactor = computeExperienceFactor(context.yearsExperience);
 
   // ─── Risk Probability (%) ───
-  // Harsh formula: automation is weighted heavily, AI growth matters a lot
   let risk =
     avgAutomationWeight * 0.45 +
     marketTrend * 0.25 +
     aiGrowth * 0.30;
 
-  // Uniqueness helps less than you think
+  // Uniqueness reduces risk
   risk *= 1 - uniquenessFactor * 0.7;
 
-  // Base floor: even "safe" skills face some risk in 2026
+  // Diversity bonus — more skills = more resilient
+  const diversityBonus = skills.length >= 8 ? 0.12
+    : skills.length >= 5 ? 0.06
+    : 0;
+  risk *= 1 - diversityBonus;
+
+  // Convert to percentage
   risk = clamp(Math.round(risk * 110 + 8), 12, 95);
 
   // ─── Time to Impact (years) ───

@@ -1,16 +1,23 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Outfit, Nunito } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
+const outfit = Outfit({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-outfit",
+  weight: ["400", "500", "600", "700", "800", "900"],
+});
+
+const nunito = Nunito({
+  subsets: ["latin"],
+  variable: "--font-nunito",
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
-  title: "AI Replacement Risk Analyzer",
+  title: "Can You Be Replaced By AI? 🤖",
   description:
-    "Analyze how likely your skills are to be impacted by AI. Get precise risk probability, time-to-impact estimates, and actionable steps to future-proof your career.",
+    "Find out if AI is coming for your job! A fun, interactive tool that analyzes your skills and tells you how robot-proof you really are.",
 };
 
 export default function RootLayout({
@@ -19,8 +26,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className={`${inter.variable} font-sans antialiased min-h-screen bg-[#09090b]`}>
+    <html lang="en">
+      <body className={`${outfit.variable} ${nunito.variable} antialiased min-h-screen`}>
         {children}
       </body>
     </html>

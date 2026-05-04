@@ -3,17 +3,17 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-colors",
+  "inline-flex items-center rounded-full border-2 px-3 py-0.5 text-xs font-bold transition-all",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-zinc-100 text-zinc-900",
-        secondary: "border-transparent bg-zinc-800 text-zinc-100",
-        destructive: "border-transparent bg-red-500/15 text-red-400",
-        outline: "text-zinc-400 border-zinc-800",
-        success: "border-transparent bg-emerald-500/15 text-emerald-400",
-        warning: "border-transparent bg-amber-500/15 text-amber-400",
-        danger: "border-transparent bg-red-500/15 text-red-400",
+        default: "border-[var(--fun-blue)] bg-[#EBF0FF] text-[var(--fun-blue)]",
+        secondary: "border-[var(--fun-yellow)] bg-[#FFF8E0] text-[#8B7300]",
+        destructive: "border-[var(--fun-coral)] bg-[#FFF0F3] text-[var(--fun-coral)]",
+        outline: "text-[var(--foreground)] border-[var(--border)] bg-white",
+        success: "border-[var(--fun-green)] bg-[#E0FFF5] text-[#008060]",
+        warning: "border-[var(--fun-orange)] bg-[#FFF5E6] text-[#8B5E00]",
+        danger: "border-[var(--fun-coral)] bg-[#FFF0F3] text-[var(--fun-coral)]",
       },
     },
     defaultVariants: {
