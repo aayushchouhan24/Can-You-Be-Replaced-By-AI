@@ -36,7 +36,7 @@ interface SkillSelectorProps {
 }
 
 export function SkillSelector({ showErrors = false }: SkillSelectorProps) {
-  const { skills, proficiency, addSkill, removeSkill, setProficiency } =
+  const { skills, proficiency, addSkill, removeSkill, setProficiency, clearSkills } =
     useAnalyzerStore();
   const [search, setSearch] = useState("");
   const [customSkill, setCustomSkill] = useState("");
@@ -81,9 +81,17 @@ export function SkillSelector({ showErrors = false }: SkillSelectorProps) {
       {/* ── Selected skills — colorful sticker cards ── */}
       {skills.length > 0 && (
         <div className="shrink-0 mb-3">
-          <p className="text-xs text-[var(--fun-blue)] font-bold mb-2 flex items-center gap-1">
-            <Star className="w-3.5 h-3.5" /> Your skills · {skills.length}
-          </p>
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs text-[var(--fun-blue)] font-bold flex items-center gap-1">
+              <Star className="w-3.5 h-3.5" /> Your skills · {skills.length}
+            </p>
+            <button 
+              onClick={clearSkills}
+              className="text-[10px] font-black text-slate-400 hover:text-[var(--fun-coral)] uppercase tracking-wider transition-colors"
+            >
+              Clear All 🗑️
+            </button>
+          </div>
 
           <div className="flex flex-wrap gap-3 p-3 -m-3 max-h-[35vh] overflow-y-auto custom-scrollbar">
             <AnimatePresence mode="popLayout">

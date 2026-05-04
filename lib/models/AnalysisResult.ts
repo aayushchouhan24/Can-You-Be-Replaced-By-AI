@@ -27,7 +27,9 @@ export interface IAnalysisResult extends Document {
   summary: string;
   reasons: string[];
   actions: string[];
+  news?: string[];
   shareId: string;
+  userId?: string;
   createdAt: Date;
 }
 
@@ -59,7 +61,9 @@ const AnalysisResultSchema = new Schema<IAnalysisResult>(
     summary: { type: String, required: true },
     reasons: { type: [String], required: true },
     actions: { type: [String], required: true },
+    news: { type: [String], default: [] },
     shareId: { type: String, required: true, unique: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: "User", index: true },
   },
   { timestamps: true }
 );

@@ -24,6 +24,15 @@ interface AnalyzerState {
   reset: () => void;
   loadResult: (result: AnalysisResult) => void;
   allSkillsRated: () => boolean;
+  clearSkills: () => void;
+
+  // ─── User State ───
+  user: { id: string; name: string; email: string; isAdmin: boolean; profilePic?: string; hasPassword?: boolean } | null;
+  setUser: (user: { id: string; name: string; email: string; isAdmin: boolean; profilePic?: string; hasPassword?: boolean } | null) => void;
+
+  // ─── Modal State ───
+  isAuthModalOpen: boolean;
+  setAuthModalOpen: (isOpen: boolean) => void;
 }
 
 const defaultContext: Context = {
@@ -43,6 +52,11 @@ export const useAnalyzerStore = create<AnalyzerState>()(
       result: null,
       isLoading: false,
       error: null,
+      user: null,
+
+      setUser: (user) => set({ user }),
+      isAuthModalOpen: false,
+      setAuthModalOpen: (isOpen) => set({ isAuthModalOpen: isOpen }),
 
       addSkill: (skill: string) => {
         const { skills, proficiency } = get();
@@ -106,10 +120,16 @@ export const useAnalyzerStore = create<AnalyzerState>()(
         set({ isLoading: true, error: null });
 
         try {
+          const { user } = get();
           const response = await fetch("/api/analyze", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ skills, proficiency: profPercent, context: apiContext }),
+            body: JSON.stringify({ 
+              skills, 
+              proficiency: profPercent, 
+              context: apiContext,
+              userId: user?.id 
+            }),
           });
 
           if (!response.ok) {
@@ -139,17 +159,39 @@ export const useAnalyzerStore = create<AnalyzerState>()(
       },
 
       loadResult: (result: AnalysisResult) => {
+        // Reverse proficiency from API format (0-100) back to UI format (1-5)
+        const uiProficiency: Record<string, number> = {};
+        for (const [key, val] of Object.entries(result.proficiency)) {
+          uiProficiency[key] = Math.max(1, Math.round((val / 100) * 5));
+        }
+
+        // Reverse context from API format back to UI format
+        const uiContext: typeof defaultContext = {
+          workType: result.context.workType,
+          yearsExperience: result.context.yearsExperience,
+          clientInteraction: Math.max(1, Math.round(result.context.clientInteraction * 5)),
+          creativityLevel: Math.max(1, Math.round(result.context.creativityLevel * 5)),
+        };
+
         set({
           result,
           skills: result.skills,
-          proficiency: result.proficiency,
-          context: result.context,
+          proficiency: uiProficiency,
+          context: uiContext,
           step: 3,
+        });
+      },
+
+      clearSkills: () => {
+        set({
+          skills: [],
+          proficiency: {},
         });
       },
     }),
     {
-      name: "ai-risk-analyzer-storage",
+      name: "ai-risk-analyzer-session",
+      partialize: (state) => ({ user: state.user }),
     }
   )
 );

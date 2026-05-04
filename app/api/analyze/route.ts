@@ -75,10 +75,35 @@ export async function POST(request: NextRequest) {
 
     console.log(`[Analyze] ✓ Done — risk: ${claudeResult.scores.risk}%, time: ${claudeResult.scores.time}y`);
 
-    // Save to MongoDB
+    // Save to MongoDB — one result per user (upsert)
     try {
       await connectDB();
-      await AnalysisResult.create({ ...result, shareId: result.id });
+      const userId = body.userId;
+      if (userId) {
+        // Update existing or create new
+        const existing = await AnalysisResult.findOne({ userId });
+        if (existing) {
+          // Keep the same shareId so old shared links still work
+          await AnalysisResult.findOneAndUpdate(
+            { userId },
+            { ...result, shareId: existing.shareId, userId },
+            { new: true }
+          );
+          // Update the result id to match the existing shareId
+          result.id = existing.shareId;
+        } else {
+          await AnalysisResult.create({ 
+            ...result, 
+            shareId: result.id,
+            userId 
+          });
+        }
+      } else {
+        await AnalysisResult.create({ 
+          ...result, 
+          shareId: result.id,
+        });
+      }
     } catch (dbError) {
       console.error("[DB] Save error:", dbError);
     }

@@ -15,12 +15,15 @@ Find and summarize:
 
 Be specific with facts, tool names, company announcements, and real numbers.`;
 
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3-flash", "gemini-2.0-flash-lite"];
+  // Only models that actually exist in the API — fastest first
+  const models = ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
   const keys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY2].filter(Boolean) as string[];
 
   if (keys.length === 0) {
     throw new Error("SERVER DOWN - No Gemini API keys configured.");
   }
+
+  const TIMEOUT_MS = 20000; // 20s max per attempt
 
   for (const key of keys) {
     const aiClient = new GoogleGenAI({ apiKey: key });
@@ -28,30 +31,33 @@ Be specific with facts, tool names, company announcements, and real numbers.`;
     for (const modelName of models) {
       try {
         console.log(`[Gemini] Attempting web research with ${modelName}...`);
-        const response = await aiClient.models.generateContent({
-          model: modelName,
-          contents: prompt,
-          config: {
-            tools: [{ googleSearch: {} }],
-            temperature: 0.3,
-          },
-        });
+        
+        const response = await Promise.race([
+          aiClient.models.generateContent({
+            model: modelName,
+            contents: prompt,
+            config: {
+              tools: [{ googleSearch: {} }],
+              temperature: 0.3,
+            },
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("Timeout")), TIMEOUT_MS)
+          ),
+        ]);
 
         const text = response.text ?? "";
         if (text && text.length >= 50) {
-          console.log(`[Gemini] ✓ Web research successful using ${modelName}`);
+          console.log(`[Gemini] ✓ Web research successful using ${modelName} (${text.length} chars)`);
           return text;
         }
       } catch (error: unknown) {
-        // If it's a model not found or invalid model, we just continue to next model
         const err = error as { message?: string };
         const errMessage = err?.message?.toLowerCase() || "";
         if (errMessage.includes("not found") || errMessage.includes("invalid")) {
           continue;
         }
-        
-        // If it's a rate limit (429), we might want to try the next key or next model
-        console.warn(`[Gemini] ${modelName} failed or rate limited. Trying next option...`);
+        console.warn(`[Gemini] ${modelName} failed: ${err?.message?.substring(0, 80)}`);
       }
     }
   }

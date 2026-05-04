@@ -11,6 +11,9 @@ import { ExplanationSection } from "@/components/explanation-section";
 import { ActionSection } from "@/components/action-section";
 import { NewsSection } from "@/components/news-section";
 import { useAnalyzerStore } from "@/store/useAnalyzerStore";
+import { RegistrationModal } from "@/components/registration-modal";
+import { AnalyzingScreen } from "@/components/analyzing-screen";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowLeft, ArrowRight, Loader2, Share2, RotateCcw,
@@ -51,12 +54,11 @@ function StepIndicator({ current }: { current: number }) {
 }
 
 export default function AnalyzePage() {
-  const {
-    step, setStep, skills, isLoading, error, result, analyze, reset, allSkillsRated,
+  const { 
+    step, setStep, skills, isLoading, error, result, analyze, reset, allSkillsRated, user, isAuthModalOpen, setAuthModalOpen 
   } = useAnalyzerStore();
   const [validationError, setValidationError] = useState("");
   const [showValidation, setShowValidation] = useState(false);
-
   const [hasHydrated, setHasHydrated] = useState(false);
 
   useEffect(() => {
@@ -64,10 +66,40 @@ export default function AnalyzePage() {
     setHasHydrated(true);
   }, []);
 
-  // Skip welcome screen — redirect step 0 → 1 only after hydration
+  // Skip welcome screen — redirect step 0 → 1
   useEffect(() => {
     if (hasHydrated && step === 0) setStep(1);
   }, [step, setStep, hasHydrated]);
+
+  const router = useRouter();
+  const { loadResult } = useAnalyzerStore();
+
+  // Fetch latest result on load if logged in
+  useEffect(() => {
+    if (user && !result) {
+      const fetchLatest = async () => {
+        try {
+          const res = await fetch(`/api/user/latest-result?userId=${user.id}`);
+          const data = await res.json();
+          if (data.latestResult) {
+            loadResult(data.latestResult);
+            toast.success("Loaded your previous analysis! ✨");
+          }
+        } catch (err) {
+          console.error("Failed to fetch latest result:", err);
+        }
+      };
+      fetchLatest();
+    }
+  }, [user, result, loadResult]);
+
+  // Auth protection
+  useEffect(() => {
+    if (hasHydrated && !user) {
+      router.replace("/");
+      setAuthModalOpen(true);
+    }
+  }, [user, hasHydrated, setAuthModalOpen, router]);
 
   const handleContinue = () => {
     if (skills.length === 0) {
@@ -87,11 +119,12 @@ export default function AnalyzePage() {
   };
 
   const handleShare = async () => {
-    if (!result?.id) return;
-    const url = `${window.location.origin}/results/${result.id}`;
+    const shareId = result?.id || result?.shareId;
+    if (!shareId) return;
+    const url = `${window.location.origin}/results/${shareId}`;
     try {
       await navigator.clipboard.writeText(url);
-      alert("Link copied! 🎉 Share it with your friends!");
+      toast.success("Link copied! 🎉 Share it with your friends!");
     } catch {
       prompt("Copy this link:", url);
     }
@@ -100,6 +133,14 @@ export default function AnalyzePage() {
   return (
     <>
       <Header />
+      
+      {isLoading && <AnalyzingScreen />}
+
+      <RegistrationModal 
+        isOpen={isAuthModalOpen} 
+        onClose={() => setAuthModalOpen(false)} 
+        onSuccess={() => setAuthModalOpen(false)}
+      />
 
       {/* ── Step 1: Skills ── */}
       {step === 1 && (
@@ -210,14 +251,14 @@ export default function AnalyzePage() {
                   Your AI Risk Report 📋
                 </h2>
                 <p className="text-xs text-[var(--muted-foreground)] font-medium">
-                  Analyzed on {new Date(result.analyzedAt).toLocaleString()}
+                  Analyzed on {new Date(result.analyzedAt || result.createdAt || new Date()).toLocaleString()}
                 </p>
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={handleShare}>
                   <Share2 className="h-3.5 w-3.5" /> Share 🔗
                 </Button>
-                <Button variant="ghost" size="sm" onClick={reset}>
+                <Button variant="ghost" size="sm" onClick={() => setStep(1)}>
                   <RotateCcw className="h-3.5 w-3.5" /> Try again
                 </Button>
               </div>

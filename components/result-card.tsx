@@ -122,7 +122,6 @@ export function ResultCard({ result }: ResultCardProps) {
             <span className="text-xs text-[var(--muted-foreground)] font-bold tabular-nums">{result.confidence}%</span>
           </div>
         </motion.div>
-
         {/* Trend */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -146,6 +145,50 @@ export function ResultCard({ result }: ResultCardProps) {
           </p>
         </motion.div>
       </div>
+
+      {/* Skills Map Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.4 }}
+        className="fun-card bg-white p-5 sm:p-6"
+      >
+        <div className="mb-5">
+          <h3 className="text-lg font-black text-[var(--foreground)]" style={{ fontFamily: 'var(--font-outfit)' }}>
+            Skill Map 🗺️
+          </h3>
+          <p className="text-xs text-[var(--muted-foreground)] font-medium">How your expertise stacks up</p>
+        </div>
+        
+        <div className="flex flex-wrap gap-2">
+          {Object.entries(result.proficiency).map(([skill, value]) => {
+            const levelColor = 
+              value > 85 ? "bg-[#FFF0F3] text-[var(--fun-coral)] border-[var(--fun-coral)]" :
+              value > 65 ? "bg-[#F3E8FF] text-[#7E22CE] border-[#7E22CE]" :
+              value > 40 ? "bg-[#DBEAFE] text-[#1D4ED8] border-[#1D4ED8]" :
+              "bg-slate-100 text-slate-600 border-slate-300";
+            
+            const levelLabel = 
+              value > 85 ? "Master" :
+              value > 65 ? "Expert" :
+              value > 40 ? "Pro" :
+              "Beginner";
+
+            return (
+              <div 
+                key={skill}
+                className={`px-3 py-1.5 rounded-xl border-2 text-xs font-black flex items-center gap-2 transition-transform hover:scale-105 ${levelColor}`}
+              >
+                <span>{skill}</span>
+                <span className="opacity-50 text-[10px]">{value}%</span>
+                <span className="px-1.5 py-0.5 rounded-lg bg-white/50 text-[9px] uppercase tracking-tighter">
+                  {levelLabel}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </motion.div>
     </div>
   );
 }

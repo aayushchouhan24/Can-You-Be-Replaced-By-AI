@@ -1,11 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Header } from "@/components/header";
 import { ArrowRight, Zap, Brain, Sliders, Sparkles } from "lucide-react";
+import { RegistrationModal } from "@/components/registration-modal";
+import { useRouter } from "next/navigation";
+import { useAnalyzerStore } from "@/store/useAnalyzerStore";
 
 const MARQUEE_ITEMS = [
   "🤖 AI is watching", "💡 Check your skills", "🎯 Get your score",
@@ -14,9 +16,26 @@ const MARQUEE_ITEMS = [
 ];
 
 export default function LandingPage() {
+  const router = useRouter();
+  const { user, isAuthModalOpen, setAuthModalOpen } = useAnalyzerStore();
+
+  const handleStart = () => {
+    if (user) {
+      router.push("/analyze");
+    } else {
+      setAuthModalOpen(true);
+    }
+  };
+
   return (
     <div className="min-h-screen">
       <Header />
+      
+      <RegistrationModal 
+        isOpen={isAuthModalOpen} 
+        onClose={() => setAuthModalOpen(false)} 
+        onSuccess={() => router.push("/analyze")}
+      />
 
       <main className="w-full pt-20 sm:pt-24">
         {/* Hero Section */}
@@ -38,7 +57,7 @@ export default function LandingPage() {
                 Will AI
                 <br />
                 <span className="relative">
-                  <span className="relative z-10">steal your job?</span>
+                   <span className="relative z-10">steal your job?</span>
                   <motion.span
                     initial={{ width: 0 }}
                     animate={{ width: "100%" }}
@@ -55,12 +74,10 @@ export default function LandingPage() {
               </p>
 
               <div className="mt-7 flex flex-col sm:flex-row items-center gap-3 justify-center lg:justify-start">
-                <Link href="/analyze">
-                  <Button size="lg" className="text-base px-8">
-                    Check your risk 🚀
-                    <ArrowRight className="h-5 w-5" />
-                  </Button>
-                </Link>
+                <Button size="lg" className="text-base px-8" onClick={handleStart}>
+                  Check your risk 🚀
+                  <ArrowRight className="h-5 w-5" />
+                </Button>
                 <span className="text-xs text-[var(--muted-foreground)] font-medium">
                   Takes 30 seconds • Totally free
                 </span>

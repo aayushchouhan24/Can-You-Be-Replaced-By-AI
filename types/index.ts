@@ -64,7 +64,9 @@ export type ScoringResult = {
 // ─── Full Analysis Result ───
 export type AnalysisResult = ScoringResult & GeminiResponse & {
   id?: string;
+  shareId?: string;
   analyzedAt: string;
+  createdAt?: string | Date;
   skills: string[];
   proficiency: Record<string, number>;
   context: Context;
