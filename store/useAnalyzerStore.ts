@@ -2,6 +2,23 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Context, AnalysisResult } from "@/types";
 
+// ─── Pipeline Progress Types ───
+export interface PipelineStep {
+  id: string;
+  label: string;
+  status: "pending" | "active" | "done" | "failed";
+  detail?: string;
+}
+
+export interface PipelineProgress {
+  steps: PipelineStep[];
+  searchesDone: number;
+  searchesTotal: number;
+  currentQuery: string;
+  phase: "idle" | "connecting" | "searching" | "analyzing" | "done" | "error";
+  startedAt: number;
+}
+
 interface AnalyzerState {
   // ─── Input State ───
   skills: string[];
@@ -13,6 +30,9 @@ interface AnalyzerState {
   result: AnalysisResult | null;
   isLoading: boolean;
   error: string | null;
+
+  // ─── Pipeline Progress ───
+  progress: PipelineProgress;
 
   // ─── Actions ───
   addSkill: (skill: string) => void;
@@ -39,7 +59,16 @@ const defaultContext: Context = {
   workType: "solo",
   clientInteraction: 2,
   creativityLevel: 3,
-  yearsExperience: 3,
+  yearsExperience: 0,
+};
+
+const defaultProgress: PipelineProgress = {
+  steps: [],
+  searchesDone: 0,
+  searchesTotal: 0,
+  currentQuery: "",
+  phase: "idle",
+  startedAt: 0,
 };
 
 export const useAnalyzerStore = create<AnalyzerState>()(
@@ -53,6 +82,7 @@ export const useAnalyzerStore = create<AnalyzerState>()(
       isLoading: false,
       error: null,
       user: null,
+      progress: { ...defaultProgress },
 
       setUser: (user) => set({ user }),
       isAuthModalOpen: false,
@@ -117,18 +147,35 @@ export const useAnalyzerStore = create<AnalyzerState>()(
           yearsExperience: context.yearsExperience,
         };
 
-        set({ isLoading: true, error: null });
+        set({
+          isLoading: true,
+          error: null,
+          progress: {
+            steps: [
+              { id: "queries", label: "AI generating search strategy", status: "pending" },
+              { id: "connect", label: "Connecting to browser", status: "pending" },
+              { id: "search", label: "Researching your skills", status: "pending" },
+              { id: "analyze", label: "AI analyzing your profile", status: "pending" },
+              { id: "report", label: "Generating report", status: "pending" },
+            ],
+            searchesDone: 0,
+            searchesTotal: 0,
+            currentQuery: "",
+            phase: "connecting",
+            startedAt: Date.now(),
+          },
+        });
 
         try {
           const { user } = get();
           const response = await fetch("/api/analyze", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ 
-              skills, 
-              proficiency: profPercent, 
+            body: JSON.stringify({
+              skills,
+              proficiency: profPercent,
               context: apiContext,
-              userId: user?.id 
+              userId: user?.id,
             }),
           });
 
@@ -137,8 +184,158 @@ export const useAnalyzerStore = create<AnalyzerState>()(
             throw new Error(err.error || "Analysis failed");
           }
 
-          const result = await response.json() as AnalysisResult;
-          set({ result, step: 3 });
+          // ── Read SSE stream ──
+          const reader = response.body?.getReader();
+          if (!reader) throw new Error("No stream available");
+
+          const decoder = new TextDecoder();
+          let buffer = "";
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+
+            // Parse SSE events from buffer
+            const lines = buffer.split("\n");
+            buffer = lines.pop() || ""; // Keep incomplete line in buffer
+
+            for (const line of lines) {
+              if (!line.startsWith("data: ")) continue;
+              const jsonStr = line.substring(6).trim();
+              if (!jsonStr) continue;
+
+              try {
+                const event = JSON.parse(jsonStr);
+                const { progress } = get();
+
+                switch (event.type) {
+                  case "ai_queries": {
+                    const newSteps = [...progress.steps];
+                    const qIdx = newSteps.findIndex((s) => s.id === "queries");
+                    if (qIdx >= 0) {
+                      newSteps[qIdx] = {
+                        ...newSteps[qIdx],
+                        status: "done",
+                        label: "Generated " + (event.queries?.length || 0) + " smart searches",
+                        detail: "AI crafted targeted queries",
+                      };
+                    }
+                    set({ progress: { ...progress, steps: newSteps, phase: "connecting" } });
+                    break;
+                  }
+
+                  case "connect": {
+                    const newSteps = [...progress.steps];
+                    // Mark queries step done if not already
+                    const qsIdx = newSteps.findIndex((s) => s.id === "queries");
+                    if (qsIdx >= 0 && newSteps[qsIdx].status === "pending") {
+                      newSteps[qsIdx] = { ...newSteps[qsIdx], status: "active", detail: "Claude is thinking..." };
+                    }
+                    const idx = newSteps.findIndex((s) => s.id === "connect");
+                    if (idx >= 0) {
+                      newSteps[idx] = {
+                        ...newSteps[idx],
+                        status: event.status === "connected" ? "done" : event.status === "failed" ? "failed" : "active",
+                        detail: event.status === "connected" ? "Obscura connected via CDP" : event.status === "failed" ? "Browser not available" : "Connecting...",
+                      };
+                    }
+                    set({ progress: { ...progress, steps: newSteps, phase: "connecting" } });
+                    break;
+                  }
+
+                  case "search": {
+                    const newSteps = [...progress.steps];
+                    const searchIdx = newSteps.findIndex((s) => s.id === "search");
+                    if (searchIdx >= 0) {
+                      newSteps[searchIdx] = {
+                        ...newSteps[searchIdx],
+                        status: "active",
+                        label: "Researching your skills (" + (event.status === "done" ? (progress.searchesDone + 1) : progress.searchesDone) + "/" + event.total + ")",
+                        detail: "Running parallel searches...",
+                      };
+                    }
+                    set({
+                      progress: {
+                        ...progress,
+                        steps: newSteps,
+                        searchesDone: event.status === "done" ? progress.searchesDone + 1 : progress.searchesDone,
+                        searchesTotal: event.total,
+                        currentQuery: event.query || "",
+                        phase: "searching",
+                      },
+                    });
+                    break;
+                  }
+
+                  case "research_done": {
+                    const newSteps = [...progress.steps];
+                    const sIdx = newSteps.findIndex((s) => s.id === "search");
+                    if (sIdx >= 0) {
+                      newSteps[sIdx] = {
+                        ...newSteps[sIdx],
+                        status: "done",
+                        label: "Research complete (" + event.totalSearches + " searches)",
+                        detail: event.totalChars + " chars from " + event.sections + " sources",
+                      };
+                    }
+                    set({ progress: { ...progress, steps: newSteps, phase: "analyzing" } });
+                    break;
+                  }
+
+                  case "ai_start": {
+                    const newSteps = [...progress.steps];
+                    const aiIdx = newSteps.findIndex((s) => s.id === "analyze");
+                    if (aiIdx >= 0) {
+                      newSteps[aiIdx] = { ...newSteps[aiIdx], status: "active", detail: "Claude is thinking..." };
+                    }
+                    set({ progress: { ...progress, steps: newSteps, phase: "analyzing" } });
+                    break;
+                  }
+
+                  case "ai_done": {
+                    const newSteps = [...progress.steps];
+                    const aiIdx = newSteps.findIndex((s) => s.id === "analyze");
+                    const repIdx = newSteps.findIndex((s) => s.id === "report");
+                    if (aiIdx >= 0) {
+                      newSteps[aiIdx] = { ...newSteps[aiIdx], status: "done", detail: "Risk: " + event.risk + "%" };
+                    }
+                    if (repIdx >= 0) {
+                      newSteps[repIdx] = { ...newSteps[repIdx], status: "active", detail: "Saving results..." };
+                    }
+                    set({ progress: { ...progress, steps: newSteps, phase: "done" } });
+                    break;
+                  }
+
+                  case "cached": {
+                    // Skip — result coming next
+                    break;
+                  }
+
+                  case "result": {
+                    const result = event.data as AnalysisResult;
+                    const newSteps = progress.steps.map((s) => ({ ...s, status: "done" as const }));
+                    set({
+                      result,
+                      step: 3,
+                      progress: { ...progress, steps: newSteps, phase: "done" },
+                    });
+                    break;
+                  }
+
+                  case "error": {
+                    throw new Error(event.data || event.message || "Analysis failed");
+                  }
+                }
+              } catch (parseErr) {
+                // If it's a thrown error from the switch, rethrow
+                if (parseErr instanceof Error && parseErr.message !== "Unexpected end of JSON input") {
+                  throw parseErr;
+                }
+              }
+            }
+          }
         } catch (error) {
           set({ error: error instanceof Error ? error.message : "Analysis failed" });
         } finally {
@@ -155,6 +352,7 @@ export const useAnalyzerStore = create<AnalyzerState>()(
           result: null,
           isLoading: false,
           error: null,
+          progress: { ...defaultProgress },
         });
       },
 

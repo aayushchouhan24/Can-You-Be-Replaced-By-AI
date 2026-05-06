@@ -3,11 +3,15 @@ import {
   ConverseCommand,
 } from "@aws-sdk/client-bedrock-runtime";
 import type { ScoringResult } from "@/types";
+import { deepResearch, disconnectBrowser } from "@/lib/browser-search";
+import type { ProgressCallback, QueryDef } from "@/lib/browser-search";
 
-// Defaulting to the global profile, but will use your ENV if set
+// ═══════════════════════════════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════════════════════════════
+
 const MODEL_ID =
-  process.env.BEDROCK_MODEL_ID ||
-  "global.anthropic.claude-sonnet-4-6";
+  process.env.BEDROCK_MODEL_ID || "global.anthropic.claude-sonnet-4-6";
 
 const bedrock = new BedrockRuntimeClient({
   region: process.env.AWS_REGION || "ap-south-2",
@@ -27,96 +31,228 @@ export interface ClaudeAnalysisResult {
   };
 }
 
-// ─── Helper: Call Claude (via AWS SDK) ───
-async function callClaude(system: string, prompt: string, maxTokens = 3000): Promise<string | null> {
+// Re-export for route.ts
+export type { ProgressCallback, ProgressEvent } from "@/lib/browser-search";
+
+// ─── Call Claude ───
+async function callClaude(system: string, prompt: string, maxTokens = 4096): Promise<string | null> {
   try {
     const command = new ConverseCommand({
       modelId: MODEL_ID,
       system: [{ text: system }],
       messages: [{ role: "user", content: [{ text: prompt }] }],
-      inferenceConfig: { maxTokens, temperature: 0.5 },
+      inferenceConfig: { maxTokens, temperature: 0.7 },
     });
-
     const response = await bedrock.send(command);
     return (response.output?.message?.content?.[0] as { text?: string })?.text ?? null;
-  } catch (error) {
-    console.error("[Bedrock] Call failed:", error);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error("[Bedrock] Call failed:", msg);
+    if (msg.includes("looping")) throw error;
     return null;
   }
 }
 
-// ════════════════════════════════════════════════════════════
-// STEP 1: ANALYSIS — Claude scores based on the research
-// ════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+//  PHASE 0: AI decides WHAT to research — like a real analyst
+// ═══════════════════════════════════════════════════════════════
+
+async function generateResearchPlan(
+  skills: string[],
+  proficiency: Record<string, number>,
+  context: { workType: string; yearsExperience: number },
+  onProgress?: ProgressCallback
+): Promise<QueryDef[]> {
+  console.log("[Bedrock] 🧠 AI is thinking about what to research...");
+
+  const skillProfile = skills.map(s => {
+    const p = proficiency[s] ?? 25;
+    return `${s} (self-rated ${p}%)`;
+  }).join(", ");
+
+  const text = await callClaude(
+    `You help research AI replacement risk for job skills. Generate web search queries a real person would type — natural, short, not jargon-heavy. Year is 2026.`,
+
+    `Person: ${context.workType} developer, ${context.yearsExperience} years experience.
+Skills: ${skillProfile}
+
+Generate 8 natural search queries to research their AI replacement risk. Think:
+- Can AI do their specific skills today?
+- Job market for their role right now?
+- What are companies actually doing with AI here?
+
+Rules:
+- Short and natural: "can AI replace React developers 2026" not "Cursor AI Claude React generation quality benchmark"
+- Use year 2026, not 2024 or 2025
+- Mix: some per-skill, some job market, some news
+
+Return JSON only: [{"label":"brief reason","query":"natural search query"},...]`,
+    800
+  );
+
+  if (!text) {
+    console.warn("[Bedrock] Research planning failed, using direct queries");
+    return directQueries(skills);
+  }
+
+  try {
+    let jsonStr = text.trim();
+    const s = text.indexOf("[");
+    const e = text.lastIndexOf("]");
+    if (s !== -1 && e !== -1) jsonStr = text.substring(s, e + 1);
+
+    const parsed = JSON.parse(jsonStr) as QueryDef[];
+    if (!Array.isArray(parsed) || parsed.length === 0) throw new Error("Empty");
+
+    const queries = parsed.filter(q => q.label && q.query).slice(0, 10);
+    console.log("[Bedrock] ✓ Research plan: " + queries.length + " queries");
+    onProgress?.({ type: "ai_queries", queries: queries.map(q => q.query) });
+    return queries;
+  } catch {
+    console.warn("[Bedrock] Parse failed, using direct queries");
+    return directQueries(skills);
+  }
+}
+
+function directQueries(skills: string[]): QueryDef[] {
+  const queries: QueryDef[] = [];
+  for (const skill of skills.slice(0, 5)) {
+    queries.push({
+      label: "AI vs " + skill,
+      query: "can AI replace " + skill + " developer 2025 real examples"
+    });
+  }
+  queries.push({
+    label: "Job market",
+    query: skills.slice(0, 3).join(" ") + " developer jobs layoffs hiring 2025"
+  });
+  queries.push({
+    label: "AI coding tools",
+    query: "Cursor Devin Copilot what can they actually build 2025"
+  });
+  return queries;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  Clean research text
+// ═══════════════════════════════════════════════════════════════
+
+function cleanResearch(raw: string, maxChars = 6000): string {
+  const lines = raw.split("\n");
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.length < 8) continue;
+    const key = trimmed.toLowerCase().substring(0, 60);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(trimmed);
+  }
+  return unique.join("\n").substring(0, maxChars);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  PHASE 2: Claude THINKS like a real analyst
+// ═══════════════════════════════════════════════════════════════
+
 async function analyzeWithResearch(
   skills: string[],
   proficiency: Record<string, number>,
   context: { workType: string; clientInteraction: number; creativityLevel: number; yearsExperience: number },
-  research: string
+  research: string,
+  onProgress?: ProgressCallback
 ): Promise<ClaudeAnalysisResult | null> {
-  console.log("[Bedrock] Step 2 — Analyzing with research data...");
+  onProgress?.({ type: "ai_start" });
+  console.log("[Bedrock] 🧠 Analyzing (" + research.length + " chars of research)...");
 
-  const profDesc = skills
+  const skillProfile = skills
     .map((s) => {
       const p = proficiency[s] ?? 25;
-      const level = p >= 80 ? "Expert" : p >= 60 ? "Advanced" : p >= 40 ? "Intermediate" : p >= 20 ? "Junior" : "Beginner";
-      return `${s} → ${level} (${p}%)`;
+      return `${s}: ${p}% self-rated proficiency`;
     })
-    .join("\n");
+    .join("\n  ");
 
-  const system = `You are an AI career risk analyst. You have been given REAL research data about the user's skills. Use ONLY this research to form your assessment. Be brutally honest but fair. Address the user directly.`;
+  const cleaned = cleanResearch(research, 6000);
 
-  const prompt = `Based on the research below, analyze this person's AI replacement risk and extract the LATEST industry news (2025-2026) related to their skills.
+  const system = `You are an expert technology career analyst. You think deeply and honestly about whether AI can replace specific people based on their actual skills, proficiency levels, and the current reality of AI tools.
 
-<research_data>
-${research}
-</research_data>
+You just received live research data from Google. Read it carefully — this is real, current information. Use it to form your opinion.
 
-<user_profile>
-Skills & Proficiency:
-${profDesc}
+Your job is to think through this like a real person would:
+- Look at each skill this person has. How good are THEY at it? How good is AI at it?
+- A beginner who can barely use React is in a very different position than someone who architects complex React systems.
+- Someone with 8 diverse skills is much harder to replace than someone with 2.
+- Some skills (hardware, embedded, niche domains) AI barely touches. Others (basic CRUD, data entry, simple frontends) AI is already doing well.
+- Be honest. If they're at risk, say so. If they're safe, say so. Don't sugarcoat and don't fearmonger.
 
-Work type: ${context.workType}
-Client interaction: ${Math.round(context.clientInteraction * 100)}%
-Creativity level: ${Math.round(context.creativityLevel * 100)}%
-Years of experience: ${context.yearsExperience}
-</user_profile>
+Think step by step about this specific person, then give your assessment as JSON.`;
 
-SCORING RULES:
+  const prompt = `Here's what I found when researching this person's skills:
 
-1. Use the research data — what can AI ACTUALLY do today for each skill?
-2. Proficiency matters enormously:
-   - Beginner who writes basic code → easily replaced by Cursor/Copilot
-   - Expert who architects systems, debugs production, mentors teams → NOT replaceable
-   - Expert in niche fields (Three.js, embedded, robotics) → very safe
-3. Diversity: someone with 8+ varied skills is much harder to replace than a specialist
-4. Be specific in your summary — mention real AI tools, real trends from the research
-5. Include real-world facts and news in your reasons
+${cleaned}
 
-GUARDRAILS:
-- Expert full-stack with 10+ skills: 15-30% risk
-- Beginner with only HTML/CSS: 75-85% risk  
-- Mid-level React dev, 3 skills: 45-60% risk
-- Hardware/robotics engineer: 10-25% risk
+THE PERSON:
+  Skills:
+  ${skillProfile}
+  Experience: ${context.yearsExperience} years
+  Work style: ${context.workType}
+  Client interaction: ${Math.round(context.clientInteraction * 100)}%
+  Creativity in their work: ${Math.round(context.creativityLevel * 100)}%
 
-Return ONLY valid JSON:
+Based on the research data and your own knowledge, think through:
+1. For each of their skills — what's the gap between their proficiency and what AI can do?
+2. Which of their skills are most/least at risk?
+3. What's their overall picture — considering all skills together, their experience, how they work?
+4. What should they actually DO about this?
+
+Give me your honest assessment as JSON:
 {
-  "risk": <integer 10-95>,
-  "time": <float 0.5-8.0 years until significant impact>,
-  "riskLevel": <"low"|"medium"|"high"|"critical">,
-  "trend": <"increasing"|"stable"|"decreasing">,
-  "confidence": <integer 40-92>,
-  "summary": "<3-4 sentences. Address them directly. Cite specific AI tools and real facts from the research.>",
-  "reasons": ["<5-6 reasons citing specific tools, news, and facts from the research>"],
-  "actions": ["<5-6 specific actionable advice based on their skill level and the research>"],
-  "news": ["<3-4 headlines of LATEST industry news (2025-2026) related specifically to their skills and AI impact>"]
-} `;
+  "risk": <number 10-95, your honest assessment of replacement probability>,
+  "time": <number 0.5-8.0, years until AI could realistically do what they do>,
+  "riskLevel": "low|medium|high|critical",
+  "trend": "increasing|stable|decreasing",
+  "confidence": <number 40-92, how confident you are in this assessment>,
+  "summary": "Your honest, personal assessment of this person's situation. Talk directly to them. Reference their specific skills and what you found in the research. 4-5 sentences.",
+  "reasons": ["6 specific observations about their risk — reference specific skills and AI capabilities you found"],
+  "actions": ["6 concrete things they should actually do — specific to THEIR situation, not generic advice"],
+  "news": ["4 relevant findings from the research that directly affect them"]
+}
 
-  const text = await callClaude(system, prompt, 2500);
-  if (!text) return null;
+Return ONLY the JSON, nothing else.`;
+
+  let text: string | null = null;
 
   try {
-    // Extract JSON
+    text = await callClaude(system, prompt, 3000);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("looping")) {
+      console.warn("[Bedrock] ⚠️ Retrying with shorter context...");
+      try {
+        text = await callClaude(system,
+          "Research: " + cleaned.substring(0, 1500) + "\n\nPerson: " + skillProfile + "\nExp: " + context.yearsExperience + "y, " + context.workType +
+          "\n\nGive your honest assessment as JSON: {\"risk\":<10-95>,\"time\":<0.5-8>,\"riskLevel\":\"...\",\"trend\":\"...\",\"confidence\":<40-92>,\"summary\":\"...\",\"reasons\":[...],\"actions\":[...],\"news\":[...]}",
+          2000
+        );
+      } catch { /* swallow */ }
+    }
+  }
+
+  if (!text) {
+    console.warn("[Bedrock] 🔄 Analyzing without research data...");
+    try {
+      text = await callClaude(system,
+        "I couldn't get research data, but use your training knowledge.\n\nPerson: " + skillProfile + "\nExp: " + context.yearsExperience + "y, " + context.workType +
+        "\n\nGive your honest assessment as JSON: {\"risk\":<10-95>,\"time\":<0.5-8>,\"riskLevel\":\"...\",\"trend\":\"...\",\"confidence\":<40-92>,\"summary\":\"...\",\"reasons\":[...],\"actions\":[...],\"news\":[...]}",
+        2000
+      );
+    } catch { /* swallow */ }
+    if (!text) return null;
+  }
+
+  // Parse JSON
+  try {
     let jsonStr = text.trim();
     const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
     if (fenceMatch) {
@@ -143,7 +279,7 @@ Return ONLY valid JSON:
       ? (parsed.trend as "increasing" | "stable" | "decreasing")
       : "stable";
 
-    return {
+    const result: ClaudeAnalysisResult = {
       scores: {
         risk, time,
         uncertainty: Math.round(time * 0.3 * 10) / 10,
@@ -165,17 +301,20 @@ Return ONLY valid JSON:
         news: Array.isArray(parsed.news) ? parsed.news.slice(0, 5) : [],
       },
     };
+
+    onProgress?.({ type: "ai_done", risk: result.scores.risk });
+    console.log("[Bedrock] ✓ risk: " + result.scores.risk + "%, time: " + result.scores.time + "y, level: " + result.scores.riskLevel);
+    return result;
   } catch (parseError) {
     console.error("[Bedrock] JSON parse failed:", parseError);
-    console.error("[Bedrock] Raw response:", text.substring(0, 500));
+    console.error("[Bedrock] Raw:", text.substring(0, 500));
     return null;
   }
 }
 
-// ════════════════════════════════════════════════════════════
-// MAIN: Two-step pipeline — Research → Analyze
-// ════════════════════════════════════════════════════════════
-import { fetchWebResearch } from "@/lib/gemini";
+// ═══════════════════════════════════════════════════════════════
+//  MAIN PIPELINE
+// ═══════════════════════════════════════════════════════════════
 
 export async function getClaudeAnalysis(
   skills: string[],
@@ -185,24 +324,38 @@ export async function getClaudeAnalysis(
     clientInteraction: number;
     creativityLevel: number;
     yearsExperience: number;
-  }
+  },
+  onProgress?: ProgressCallback
 ): Promise<ClaudeAnalysisResult | null> {
-  // Step 1: Research each skill deeply using the live internet
-  console.log("[Bedrock] Calling Gemini Internet Search...");
-  const research = await fetchWebResearch(skills);
-  if (!research) {
-    console.error("[Bedrock] Internet Research step failed");
+  try {
+    console.log("[Pipeline] 🚀 Skills (" + skills.length + "): " + skills.join(", "));
+
+    // Phase 0: AI decides what to research
+    const queries = await generateResearchPlan(skills, proficiency, context, onProgress);
+    console.log("[Pipeline] ✓ Research plan ready — " + queries.length + " queries");
+
+    // Phase 1: Research
+    let research: string;
+    try {
+      research = await deepResearch(queries, onProgress);
+    } catch (browserError: unknown) {
+      const msg = browserError instanceof Error ? browserError.message : "Unknown";
+      console.error("[Pipeline] Research failed: " + msg);
+      onProgress?.({ type: "error", message: "Research unavailable — using AI knowledge" });
+      research = "Could not fetch live data. Analyze based on your training knowledge for: " + skills.join(", ");
+    }
+
+    // Phase 2: Think and analyze
+    const result = await analyzeWithResearch(skills, proficiency, context, research, onProgress);
+    if (!result) {
+      onProgress?.({ type: "error", message: "Analysis failed" });
+      return null;
+    }
+
+    return result;
+  } catch (error) {
+    await disconnectBrowser();
+    console.error("[Pipeline] Fatal:", error);
     return null;
   }
-  console.log(`[Bedrock] ✓ Real-world Research complete (${research.length} chars)`);
-
-  // Step 2: Analyze with the research data
-  const result = await analyzeWithResearch(skills, proficiency, context, research);
-  if (!result) {
-    console.error("[Bedrock] Analysis step failed");
-    return null;
-  }
-
-  console.log(`[Bedrock] ✓ Final — risk: ${result.scores.risk}%, time: ${result.scores.time}y, level: ${result.scores.riskLevel}`);
-  return result;
 }
