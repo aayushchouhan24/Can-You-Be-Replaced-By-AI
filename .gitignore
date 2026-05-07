@@ -1,6 +1,6 @@
 # dependencies
-/node_modules
-/.pnp
+node_modules/
+.pnp
 .pnp.*
 .yarn/*
 !.yarn/patches
@@ -19,10 +19,10 @@
 
 # production
 /build
+dist/
 
 # misc
 .DS_Store
-*.pem
 
 # debug
 npm-debug.log*
@@ -32,6 +32,8 @@ yarn-error.log*
 
 # env files
 .env*.local
+.env
+packages/server/.env
 
 # vercel
 .vercel
@@ -39,3 +41,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# vite
+.vite/

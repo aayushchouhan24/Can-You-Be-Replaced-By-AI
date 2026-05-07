@@ -5,20 +5,19 @@ frontend:
     preBuild:
       commands:
         - npm ci
+        - npx playwright install chromium --with-deps
 
     build:
       commands:
-        - env | grep -e AMPLIFY_ >> .env.production
         - npm run build
 
   artifacts:
-    baseDirectory: .next
+    baseDirectory: packages/client/dist
     files:
       - '**/*'
 
   cache:
     paths:
-      - .next/cache/**/*
       - node_modules/**/*
 
   compute:
