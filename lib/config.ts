@@ -1,14 +1,14 @@
 import { z } from "zod";
 
 const envSchema = z.object({
-  MONGODB_URI: z.string().url(),
-  APP_AWS_REGION: z.string().min(1),
-  APP_AWS_ACCESS_KEY_ID: z.string().min(1),
-  APP_AWS_SECRET_ACCESS_KEY: z.string().min(1),
-  APP_AWS_S3_BUCKET: z.string().min(1),
-  BEDROCK_MODEL_ID: z.string().min(1),
-  OBSCURA_SERVER_IP: z.string().min(1),
-  OBSCURA_X_API_KEY: z.string().min(1),
+  AMPLIFY_MONGODB_URI: z.string().url(),
+  AMPLIFY_AWS_REGION: z.string().min(1),
+  AMPLIFY_AWS_ACCESS_KEY_ID: z.string().min(1),
+  AMPLIFY_AWS_SECRET_ACCESS_KEY: z.string().min(1),
+  AMPLIFY_AWS_S3_BUCKET: z.string().min(1),
+  AMPLIFY_BEDROCK_MODEL_ID: z.string().min(1),
+  AMPLIFY_OBSCURA_SERVER_IP: z.string().min(1),
+  AMPLIFY_OBSCURA_X_API_KEY: z.string().min(1),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
@@ -23,20 +23,20 @@ const env = _env.data;
 
 export const config = {
   mongo: {
-    uri: env.MONGODB_URI,
+    uri: env.AMPLIFY_MONGODB_URI,
   },
   aws: {
-    region: env.APP_AWS_REGION,
-    accessKeyId: env.APP_AWS_ACCESS_KEY_ID,
-    secretAccessKey: env.APP_AWS_SECRET_ACCESS_KEY,
-    s3Bucket: env.APP_AWS_S3_BUCKET,
+    region: env.AMPLIFY_AWS_REGION,
+    accessKeyId: env.AMPLIFY_AWS_ACCESS_KEY_ID,
+    secretAccessKey: env.AMPLIFY_AWS_SECRET_ACCESS_KEY,
+    s3Bucket: env.AMPLIFY_AWS_S3_BUCKET,
   },
   bedrock: {
-    modelId: env.BEDROCK_MODEL_ID,
+    modelId: env.AMPLIFY_BEDROCK_MODEL_ID,
   },
   obscura: {
-    serverIp: env.OBSCURA_SERVER_IP,
-    xApiKey: env.OBSCURA_X_API_KEY,
+    serverIp: env.AMPLIFY_OBSCURA_SERVER_IP,
+    xApiKey: env.AMPLIFY_OBSCURA_X_API_KEY,
   },
   isDev: env.NODE_ENV === "development",
   isProd: env.NODE_ENV === "production",
