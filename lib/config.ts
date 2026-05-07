@@ -12,19 +12,32 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
-const _env = envSchema
-  .transform((data) => ({
-    ...data,
-    AWS_REGION: data.APP_AWS_REGION,
-    AWS_ACCESS_KEY_ID: data.APP_AWS_ACCESS_KEY_ID,
-    AWS_SECRET_ACCESS_KEY: data.APP_AWS_SECRET_ACCESS_KEY,
-    AWS_S3_BUCKET: data.APP_AWS_S3_BUCKET,
-  }))
-  .safeParse(process.env);
+const _env = envSchema.safeParse(process.env);
 
 if (!_env.success) {
   console.error("❌ Invalid environment variables:", _env.error.format());
   throw new Error("Invalid environment variables");
 }
 
-export const env = _env.data;
+const env = _env.data;
+
+export const config = {
+  mongo: {
+    uri: env.MONGODB_URI,
+  },
+  aws: {
+    region: env.APP_AWS_REGION,
+    accessKeyId: env.APP_AWS_ACCESS_KEY_ID,
+    secretAccessKey: env.APP_AWS_SECRET_ACCESS_KEY,
+    s3Bucket: env.APP_AWS_S3_BUCKET,
+  },
+  bedrock: {
+    modelId: env.BEDROCK_MODEL_ID,
+  },
+  obscura: {
+    serverIp: env.OBSCURA_SERVER_IP,
+    xApiKey: env.OBSCURA_X_API_KEY,
+  },
+  isDev: env.NODE_ENV === "development",
+  isProd: env.NODE_ENV === "production",
+} as const;

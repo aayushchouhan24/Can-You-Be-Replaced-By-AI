@@ -5,19 +5,19 @@ import {
 import type { ScoringResult } from "@/types";
 import { deepResearch, disconnectBrowser } from "@/lib/browser-search";
 import type { ProgressCallback, QueryDef } from "@/lib/browser-search";
-import { env } from "./config";
+import { config } from "./config";
 
 // ═══════════════════════════════════════════════════════════════
 //  CONFIG
 // ═══════════════════════════════════════════════════════════════
 
-const MODEL_ID = env.BEDROCK_MODEL_ID;
+const MODEL_ID = config.bedrock.modelId;
 
 const bedrock = new BedrockRuntimeClient({
-  region: env.AWS_REGION,
+  region: config.aws.region,
   credentials: {
-    accessKeyId: env.AWS_ACCESS_KEY_ID,
-    secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+    accessKeyId: config.aws.accessKeyId,
+    secretAccessKey: config.aws.secretAccessKey,
   },
 });
 

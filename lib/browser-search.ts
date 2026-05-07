@@ -1,9 +1,9 @@
 import { chromium } from "playwright";
 import type { Browser, Page } from "playwright";
-import { env } from "./config";
+import { config } from "./config";
 
-const SERVER_IP = env.OBSCURA_SERVER_IP;
-const API_KEY = env.OBSCURA_X_API_KEY;
+const SERVER_IP = config.obscura.serverIp;
+const API_KEY = config.obscura.xApiKey;
 const NAV_TIMEOUT = 30000;
 
 const SEARCH_INSTANCES = [

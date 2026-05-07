@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
-import { env } from "./config";
+import { config } from "./config";
 
-const MONGODB_URI = env.MONGODB_URI;
+const MONGODB_URI = config.mongo.uri;
 
 interface MongooseCache {
   conn: typeof mongoose | null;

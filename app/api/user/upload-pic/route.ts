@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/lib/models/User";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
-import { env } from "@/lib/config";
+import { config } from "@/lib/config";
 
 const s3Client = new S3Client({
-  region: env.AWS_REGION,
+  region: config.aws.region,
   credentials: {
-    accessKeyId: env.AWS_ACCESS_KEY_ID,
-    secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+    accessKeyId: config.aws.accessKeyId,
+    secretAccessKey: config.aws.secretAccessKey,
   },
 });
 
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     const key = `canYouBeReplacedByAi/profilePics/${fileName}`;
 
     const command = new PutObjectCommand({
-      Bucket: env.AWS_S3_BUCKET,
+      Bucket: config.aws.s3Bucket,
       Key: key,
       Body: buffer,
       ContentType: file.type,
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
 
     // Construct the public URL (assuming the bucket is public or has a CDN)
     // If using CloudFront, use that domain. For now, we'll use the direct S3 URL.
-    const url = `https://${env.AWS_S3_BUCKET}.s3.${env.AWS_REGION}.amazonaws.com/${key}`;
+    const url = `https://${config.aws.s3Bucket}.s3.${config.aws.region}.amazonaws.com/${key}`;
 
     const user = await User.findByIdAndUpdate(
       userId,
