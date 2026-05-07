@@ -4,7 +4,7 @@ import { config } from "./config";
 
 const SERVER_IP = config.obscura.serverIp;
 const API_KEY = config.obscura.xApiKey;
-const NAV_TIMEOUT = 30000;
+const NAV_TIMEOUT = 15000;
 
 const SEARCH_INSTANCES = [
   "https://search.bladerunn.in",
@@ -173,7 +173,7 @@ export async function deepResearch(
   }
 
   // ── Phase 2: Read actual articles — this is where real data comes from ──
-  const MAX_ARTICLES = Math.min(8, allLinks.length);
+  const MAX_ARTICLES = Math.min(5, allLinks.length);
   const articles: { url: string; text: string }[] = [];
 
   if (allLinks.length > 0) {

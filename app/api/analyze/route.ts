@@ -6,6 +6,10 @@ import { connectDB } from "@/lib/mongodb";
 import { AnalysisResult } from "@/lib/models/AnalysisResult";
 import crypto from "crypto";
 
+// ─── Route Config (Amplify/Lambda) ───
+export const maxDuration = 300; // 5 minutes (Amplify max)
+export const dynamic = "force-dynamic";
+
 // ─── Input Validation ───
 const AnalyzeInputSchema = z.object({
   skills: z.array(z.string().min(1)).min(1, "At least one skill is required"),

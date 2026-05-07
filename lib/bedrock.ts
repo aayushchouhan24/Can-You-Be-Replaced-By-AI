@@ -336,10 +336,15 @@ export async function getClaudeAnalysis(
     console.log("[Pipeline] ✓ " + queries.length + " queries covering all " + skills.length + " skills");
     onProgress?.({ type: "ai_queries", queries: queries.map(q => q.query) });
 
-    // Phase 1: Parallel research
+    // Phase 1: Parallel research (with timeout for Lambda/serverless)
     let research: string;
     try {
-      research = await deepResearch(queries, onProgress);
+      const RESEARCH_TIMEOUT = 120_000; // 2 minutes max for research
+      const researchPromise = deepResearch(queries, onProgress);
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("RESEARCH_TIMEOUT")), RESEARCH_TIMEOUT)
+      );
+      research = await Promise.race([researchPromise, timeoutPromise]);
     } catch (browserError: unknown) {
       const msg = browserError instanceof Error ? browserError.message : "Unknown";
       console.error("[Pipeline] Research failed: " + msg);
