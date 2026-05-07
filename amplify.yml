@@ -4,13 +4,12 @@ frontend:
   phases:
     preBuild:
       commands:
-        - npm install -g pnpm@9
-        - pnpm install --frozen-lockfile
+        - npm ci
 
     build:
       commands:
         - env | grep -e AMPLIFY_ >> .env.production
-        - pnpm run build
+        - npm run build
 
   artifacts:
     baseDirectory: .next
@@ -21,7 +20,6 @@ frontend:
     paths:
       - .next/cache/**/*
       - node_modules/**/*
-      - ~/.pnpm-store/**/*
 
   compute:
     timeout: 300
