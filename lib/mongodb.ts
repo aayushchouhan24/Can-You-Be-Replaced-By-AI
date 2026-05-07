@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
+import { env } from "./config";
 
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/ai-risk-analyzer";
+const MONGODB_URI = env.MONGODB_URI;
 
 interface MongooseCache {
   conn: typeof mongoose | null;

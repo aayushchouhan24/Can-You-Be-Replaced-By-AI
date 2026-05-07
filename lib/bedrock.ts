@@ -5,19 +5,19 @@ import {
 import type { ScoringResult } from "@/types";
 import { deepResearch, disconnectBrowser } from "@/lib/browser-search";
 import type { ProgressCallback, QueryDef } from "@/lib/browser-search";
+import { env } from "./config";
 
 // ═══════════════════════════════════════════════════════════════
 //  CONFIG
 // ═══════════════════════════════════════════════════════════════
 
-const MODEL_ID =
-  process.env.BEDROCK_MODEL_ID || "global.anthropic.claude-sonnet-4-6";
+const MODEL_ID = env.BEDROCK_MODEL_ID;
 
 const bedrock = new BedrockRuntimeClient({
-  region: process.env.AWS_REGION || "ap-south-2",
+  region: env.AWS_REGION,
   credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID || "",
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "",
+    accessKeyId: env.AWS_ACCESS_KEY_ID,
+    secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
   },
 });
 
