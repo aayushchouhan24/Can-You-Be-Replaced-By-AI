@@ -54,97 +54,97 @@ async function callClaude(system: string, prompt: string, maxTokens = 4096): Pro
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  PHASE 0: AI decides WHAT to research — like a real analyst
+//  SMART QUERY GENERATION — covers EVERY skill
 // ═══════════════════════════════════════════════════════════════
 
-async function generateResearchPlan(
+function generateSmartQueries(
   skills: string[],
-  proficiency: Record<string, number>,
-  context: { workType: string; yearsExperience: number },
-  onProgress?: ProgressCallback
-): Promise<QueryDef[]> {
-  console.log("[Bedrock] 🧠 AI is thinking about what to research...");
-
-  const skillProfile = skills.map(s => {
-    const p = proficiency[s] ?? 25;
-    return `${s} (self-rated ${p}%)`;
-  }).join(", ");
-
-  const text = await callClaude(
-    `You help research AI replacement risk for job skills. Generate web search queries a real person would type — natural, short, not jargon-heavy. Year is 2026.`,
-
-    `Person: ${context.workType} developer, ${context.yearsExperience} years experience.
-Skills: ${skillProfile}
-
-Generate 8 natural search queries to research their AI replacement risk. Think:
-- Can AI do their specific skills today?
-- Job market for their role right now?
-- What are companies actually doing with AI here?
-
-Rules:
-- Short and natural: "can AI replace React developers 2026" not "Cursor AI Claude React generation quality benchmark"
-- Use year 2026, not 2024 or 2025
-- Mix: some per-skill, some job market, some news
-
-Return JSON only: [{"label":"brief reason","query":"natural search query"},...]`,
-    800
-  );
-
-  if (!text) {
-    console.warn("[Bedrock] Research planning failed, using direct queries");
-    return directQueries(skills);
-  }
-
-  try {
-    let jsonStr = text.trim();
-    const s = text.indexOf("[");
-    const e = text.lastIndexOf("]");
-    if (s !== -1 && e !== -1) jsonStr = text.substring(s, e + 1);
-
-    const parsed = JSON.parse(jsonStr) as QueryDef[];
-    if (!Array.isArray(parsed) || parsed.length === 0) throw new Error("Empty");
-
-    const queries = parsed.filter(q => q.label && q.query).slice(0, 10);
-    console.log("[Bedrock] ✓ Research plan: " + queries.length + " queries");
-    onProgress?.({ type: "ai_queries", queries: queries.map(q => q.query) });
-    return queries;
-  } catch {
-    console.warn("[Bedrock] Parse failed, using direct queries");
-    return directQueries(skills);
-  }
-}
-
-function directQueries(skills: string[]): QueryDef[] {
+  context: { workType: string; yearsExperience: number }
+): QueryDef[] {
   const queries: QueryDef[] = [];
-  for (const skill of skills.slice(0, 5)) {
-    queries.push({
-      label: "AI vs " + skill,
-      query: "can AI replace " + skill + " developer 2025 real examples"
-    });
+
+  // ── 1. Group similar skills to avoid redundant searches ──
+  const groups: Record<string, string[]> = {};
+  const groupMap: Record<string, string> = {
+    "HTML/CSS": "frontend-styling", "Responsive Design": "frontend-styling", "CSS Animations": "frontend-styling",
+    "React": "react", "React Hooks": "react", "State Management": "react", "Server Components": "react",
+    "Vue.js": "frontend-frameworks", "Angular": "frontend-frameworks",
+    "Next.js": "fullstack-meta", "TypeScript": "fullstack-meta",
+    "Node.js": "backend-js", "Express.js": "backend-js", "NestJS": "backend-js",
+    "Python": "python", "FastAPI": "python",
+    "Java": "java-rust", "Rust": "java-rust",
+    "SQL / Databases": "data", "Data Analysis": "data",
+    "Machine Learning": "ai-ml", "NLP": "ai-ml", "Deep Learning": "ai-ml", "Computer Vision": "ai-ml",
+    "UI/UX Design": "design", "User Research": "design", "Prototyping": "design",
+    "Graphic Design": "creative", "Motion Design": "creative", "Video Editing": "creative",
+    "3D Modeling": "3d",
+    "DevOps / CI/CD": "devops", "Docker": "devops", "Cloud (AWS/GCP/Azure)": "devops",
+    "Cybersecurity": "security",
+    "Project Management": "management", "Product Management": "management",
+    "Content Writing": "content", "SEO": "content",
+    "React Native": "mobile", "Flutter": "mobile", "Android / Kotlin": "mobile",
+    "Testing / QA": "testing", "Test Automation": "testing",
+    "System Design / Architecture": "architecture",
+    "Game Development": "game-dev",
+    "Embedded Systems / IoT": "hardware", "Robotics": "hardware", "Electronics": "hardware",
+    "IoT Development": "hardware", "Arduino": "hardware", "Raspberry Pi": "hardware",
+    "3D Printing / CAD": "cad",
+    "Three.js / WebGL": "3d-web",
+  };
+
+  for (const skill of skills) {
+    const group = groupMap[skill] || skill.toLowerCase().replace(/[^a-z]/g, "-");
+    if (!groups[group]) groups[group] = [];
+    groups[group].push(skill);
   }
+
+  // ── 2. Generate one search per group ──
+  for (const [groupKey, groupSkills] of Object.entries(groups)) {
+    if (groupSkills.length === 1) {
+      queries.push({
+        label: `AI vs ${groupSkills[0]}`,
+        query: `can AI replace ${groupSkills[0]} developers 2026`,
+      });
+    } else {
+      // Group search: "can AI replace React hooks state management developers 2026"
+      const skillNames = groupSkills.slice(0, 3).join(" ");
+      queries.push({
+        label: `AI vs ${groupSkills.join(", ")}`,
+        query: `can AI replace ${skillNames} developers 2026`,
+      });
+    }
+  }
+
+  // ── 3. Add job market + general context searches ──
   queries.push({
-    label: "Job market",
-    query: skills.slice(0, 3).join(" ") + " developer jobs layoffs hiring 2025"
+    label: "Job market overview",
+    query: `${context.workType} developer job market 2026 hiring trends`,
   });
   queries.push({
-    label: "AI coding tools",
-    query: "Cursor Devin Copilot what can they actually build 2025"
+    label: "AI coding tools capability",
+    query: "what can AI coding tools actually build 2026 limitations",
   });
+  queries.push({
+    label: "AI replacement news",
+    query: "companies laying off developers replacing with AI 2026",
+  });
+
+  console.log(`[Bedrock] ✓ Generated ${queries.length} searches covering ${skills.length} skills`);
   return queries;
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  Clean research text
+//  Clean research text — deduplicate, compress
 // ═══════════════════════════════════════════════════════════════
 
-function cleanResearch(raw: string, maxChars = 6000): string {
+function cleanResearch(raw: string, maxChars = 12000): string {
   const lines = raw.split("\n");
   const seen = new Set<string>();
   const unique: string[] = [];
   for (const line of lines) {
     const trimmed = line.trim();
-    if (!trimmed || trimmed.length < 8) continue;
-    const key = trimmed.toLowerCase().substring(0, 60);
+    if (!trimmed || trimmed.length < 10) continue;
+    const key = trimmed.toLowerCase().substring(0, 50);
     if (seen.has(key)) continue;
     seen.add(key);
     unique.push(trimmed);
@@ -153,7 +153,7 @@ function cleanResearch(raw: string, maxChars = 6000): string {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  PHASE 2: Claude THINKS like a real analyst
+//  ANALYSIS — Claude thinks like a real career advisor
 // ═══════════════════════════════════════════════════════════════
 
 async function analyzeWithResearch(
@@ -167,59 +167,59 @@ async function analyzeWithResearch(
   console.log("[Bedrock] 🧠 Analyzing (" + research.length + " chars of research)...");
 
   const skillProfile = skills
-    .map((s) => {
-      const p = proficiency[s] ?? 25;
-      return `${s}: ${p}% self-rated proficiency`;
-    })
-    .join("\n  ");
+    .map((s) => `${s}: ${proficiency[s] ?? 25}%`)
+    .join(", ");
 
-  const cleaned = cleanResearch(research, 6000);
+  const cleaned = cleanResearch(research, 20000);
 
-  const system = `You are an expert technology career analyst. You think deeply and honestly about whether AI can replace specific people based on their actual skills, proficiency levels, and the current reality of AI tools.
+  const system = `You are an AI career analyst. The year is 2026.
 
-You just received live research data from Google. Read it carefully — this is real, current information. Use it to form your opinion.
+You are about to receive REAL research data scraped from the internet — including full article content from real websites. This data shows the CURRENT state of AI capabilities, job markets, and industry trends.
 
-Your job is to think through this like a real person would:
-- Look at each skill this person has. How good are THEY at it? How good is AI at it?
-- A beginner who can barely use React is in a very different position than someone who architects complex React systems.
-- Someone with 8 diverse skills is much harder to replace than someone with 2.
-- Some skills (hardware, embedded, niche domains) AI barely touches. Others (basic CRUD, data entry, simple frontends) AI is already doing well.
-- Be honest. If they're at risk, say so. If they're safe, say so. Don't sugarcoat and don't fearmonger.
+YOUR JOB:
+Read the research data carefully. Base your assessment on what the articles actually say — NOT on assumptions.
 
-Think step by step about this specific person, then give your assessment as JSON.`;
+HOW TO THINK:
+1. Read the articles. What can AI ACTUALLY do right now for each of this person's skills? The article content will tell you.
+2. A person's STRONGEST skills define their value. If they have skills where AI is still weak (based on what the articles say), those skills PROTECT them. Weaker skills they're still learning are just extras — don't penalize for those.
+3. More skills across different domains = harder to replace by any single AI system.
+4. Use the article content as your primary evidence source.
 
-  const prompt = `Here's what I found when researching this person's skills:
+CRITICAL RULES FOR OUTPUT:
+- "news" must contain REAL facts/quotes/findings from the article content. Things like "According to [source], AI can now..." or "A 2026 report shows that...". NEVER write meta-commentary about search results failing or being blocked. If you can't find specific facts, write about real AI developments you know about.
+- "actions" must include at least 2 SPECIFIC new skills or technologies to learn. Not vague advice like "keep learning" — name actual tools, frameworks, or domains.
+- "summary" should reference specific findings from the articles.`;
 
+  const prompt = `RESEARCH DATA (articles scraped from the internet):
 ${cleaned}
 
-THE PERSON:
-  Skills:
-  ${skillProfile}
-  Experience: ${context.yearsExperience} years
-  Work style: ${context.workType}
-  Client interaction: ${Math.round(context.clientInteraction * 100)}%
-  Creativity in their work: ${Math.round(context.creativityLevel * 100)}%
+PERSON TO EVALUATE:
+Total skills: ${skills.length}
+Skills with self-rated proficiency: ${skillProfile}
+Experience: ${context.yearsExperience} years
+Work style: ${context.workType}
+Client interaction: ${Math.round(context.clientInteraction * 100)}%
+Creativity in work: ${Math.round(context.creativityLevel * 100)}%
 
-Based on the research data and your own knowledge, think through:
-1. For each of their skills — what's the gap between their proficiency and what AI can do?
-2. Which of their skills are most/least at risk?
-3. What's their overall picture — considering all skills together, their experience, how they work?
-4. What should they actually DO about this?
+Based on the article content above, assess this person:
+1. What does the research show about AI's ability in their skill areas?
+2. Which of their skills are still hard for AI? Those protect them.
+3. What's their real, evidence-based risk?
 
-Give me your honest assessment as JSON:
+Return JSON:
 {
-  "risk": <number 10-95, your honest assessment of replacement probability>,
-  "time": <number 0.5-8.0, years until AI could realistically do what they do>,
+  "risk": <number 10-95>,
+  "time": <number 0.5-8.0>,
   "riskLevel": "low|medium|high|critical",
   "trend": "increasing|stable|decreasing",
-  "confidence": <number 40-92, how confident you are in this assessment>,
-  "summary": "Your honest, personal assessment of this person's situation. Talk directly to them. Reference their specific skills and what you found in the research. 4-5 sentences.",
-  "reasons": ["6 specific observations about their risk — reference specific skills and AI capabilities you found"],
-  "actions": ["6 concrete things they should actually do — specific to THEIR situation, not generic advice"],
-  "news": ["4 relevant findings from the research that directly affect them"]
+  "confidence": <number 40-92>,
+  "summary": "4-5 sentences referencing specific findings from the articles. Mention their strongest skills.",
+  "reasons": ["6 evidence-based observations about their specific skills and what the research shows"],
+  "actions": ["6 concrete steps — include at least 2 specific new skills/tools/frameworks they should learn to become more irreplaceable"],
+  "news": ["4 REAL facts or findings from the article content — quote or paraphrase actual information. NEVER write about search failures or access issues."]
 }
 
-Return ONLY the JSON, nothing else.`;
+JSON only:`;
 
   let text: string | null = null;
 
@@ -231,7 +231,7 @@ Return ONLY the JSON, nothing else.`;
       console.warn("[Bedrock] ⚠️ Retrying with shorter context...");
       try {
         text = await callClaude(system,
-          "Research: " + cleaned.substring(0, 1500) + "\n\nPerson: " + skillProfile + "\nExp: " + context.yearsExperience + "y, " + context.workType +
+          "Research: " + cleaned.substring(0, 2000) + "\n\nPerson: " + skillProfile + "\nExp: " + context.yearsExperience + "y, " + context.workType +
           "\n\nGive your honest assessment as JSON: {\"risk\":<10-95>,\"time\":<0.5-8>,\"riskLevel\":\"...\",\"trend\":\"...\",\"confidence\":<40-92>,\"summary\":\"...\",\"reasons\":[...],\"actions\":[...],\"news\":[...]}",
           2000
         );
@@ -243,7 +243,7 @@ Return ONLY the JSON, nothing else.`;
     console.warn("[Bedrock] 🔄 Analyzing without research data...");
     try {
       text = await callClaude(system,
-        "I couldn't get research data, but use your training knowledge.\n\nPerson: " + skillProfile + "\nExp: " + context.yearsExperience + "y, " + context.workType +
+        "No research data available. Use your knowledge.\n\nPerson: " + skillProfile + "\nExp: " + context.yearsExperience + "y, " + context.workType +
         "\n\nGive your honest assessment as JSON: {\"risk\":<10-95>,\"time\":<0.5-8>,\"riskLevel\":\"...\",\"trend\":\"...\",\"confidence\":<40-92>,\"summary\":\"...\",\"reasons\":[...],\"actions\":[...],\"news\":[...]}",
         2000
       );
@@ -266,6 +266,7 @@ Return ONLY the JSON, nothing else.`;
     const parsed = JSON.parse(jsonStr);
 
     const risk = Math.max(10, Math.min(95, Math.round(parsed.risk ?? 50)));
+
     const time = Math.max(0.5, Math.min(8, Math.round((parsed.time ?? 4) * 10) / 10));
     const confidence = Math.max(40, Math.min(92, Math.round(parsed.confidence ?? 70)));
 
@@ -330,11 +331,12 @@ export async function getClaudeAnalysis(
   try {
     console.log("[Pipeline] 🚀 Skills (" + skills.length + "): " + skills.join(", "));
 
-    // Phase 0: AI decides what to research
-    const queries = await generateResearchPlan(skills, proficiency, context, onProgress);
-    console.log("[Pipeline] ✓ Research plan ready — " + queries.length + " queries");
+    // Phase 0: Generate queries covering EVERY skill (no Claude call needed)
+    const queries = generateSmartQueries(skills, context);
+    console.log("[Pipeline] ✓ " + queries.length + " queries covering all " + skills.length + " skills");
+    onProgress?.({ type: "ai_queries", queries: queries.map(q => q.query) });
 
-    // Phase 1: Research
+    // Phase 1: Parallel research
     let research: string;
     try {
       research = await deepResearch(queries, onProgress);
