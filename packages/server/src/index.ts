@@ -1,13 +1,7 @@
 import "dotenv/config";
+// Sentry instrument MUST be the first import — initializes before everything else
+import "./instrument.js";
 import * as Sentry from "@sentry/node";
-
-// Sentry MUST be initialized before anything else
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  enabled: !!process.env.SENTRY_DSN, // no-op if DSN not set
-  environment: process.env.NODE_ENV || "development",
-  tracesSampleRate: 0.1, // 10% of transactions
-});
 
 import express from "express";
 import cors from "cors";
