@@ -220,7 +220,7 @@ export default function AdminPage() {
                           </div>
                         </div>
                         {scan.shareId && (
-                          <a href={`/result/${scan.shareId}`} target="_blank" rel="noreferrer"
+                          <a href={`/results/${scan.shareId}`} target="_blank" rel="noreferrer"
                             className="shrink-0 p-1.5 rounded-lg hover:bg-blue-50 opacity-0 group-hover:opacity-100 transition-all">
                             <ExternalLink className="w-3.5 h-3.5 text-[var(--fun-blue)]" />
                           </a>
@@ -363,7 +363,7 @@ export default function AdminPage() {
                         ) : <span className="text-[11px] text-slate-300">No scan</span>}
                       </div>
                       {u.latestResult?.shareId && (
-                        <a href={`/result/${u.latestResult.shareId}`} target="_blank" rel="noreferrer"
+                        <a href={`/results/${u.latestResult.shareId}`} target="_blank" rel="noreferrer"
                           className="shrink-0 flex items-center gap-1 text-xs font-bold text-[var(--fun-blue)] opacity-0 group-hover:opacity-100 bg-blue-50 px-2.5 py-1.5 rounded-lg hover:bg-blue-100 transition-all">
                           View <ArrowUpRight className="w-3.5 h-3.5" />
                         </a>

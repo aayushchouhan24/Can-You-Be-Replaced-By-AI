@@ -5,6 +5,7 @@ import LandingPage from "./pages/LandingPage";
 import AnalyzePage from "./pages/AnalyzePage";
 import AdminPage from "./pages/AdminPage";
 import SharedResultPage from "./pages/SharedResultPage";
+import NotFoundPage from "./pages/NotFoundPage";
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/analyze" element={<AnalyzePage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/results/:id" element={<SharedResultPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
         <Toaster position="top-center" richColors theme="light" />
       </BrowserRouter>
