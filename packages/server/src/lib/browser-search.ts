@@ -75,8 +75,19 @@ async function searchSearx(page: Page, query: string): Promise<SearchResult> {
   const result = await page.evaluate(() => {
     if (!document.body) return { snippet: "", links: [] as string[] };
 
-    // Get snippet text (SearXNG result descriptions)
-    const snippet = (document.body.innerText || "").substring(0, 2000);
+    // Get snippet text cleanly from SearXNG result containers to avoid noise
+    const resultEls = document.querySelectorAll(".result, .result-default");
+    let snippetBuilder = "";
+    if (resultEls.length > 0) {
+      resultEls.forEach(el => {
+        const title = (el.querySelector("h3, h4") as HTMLElement)?.innerText || "";
+        const content = (el.querySelector(".content, p") as HTMLElement)?.innerText || "";
+        if (title || content) {
+          snippetBuilder += `[Title: ${title}]\n${content}\n\n`;
+        }
+      });
+    }
+    const snippet = snippetBuilder ? snippetBuilder.substring(0, 4000) : (document.body.innerText || "").substring(0, 4000);
 
     // Extract ONLY result links from SearXNG result containers
     const links: string[] = [];
@@ -85,7 +96,7 @@ async function searchSearx(page: Page, query: string): Promise<SearchResult> {
       "google.com", "bing.com", "duckduckgo.com", "youtube.com", "facebook.com",
       "twitter.com", "instagram.com", "linkedin.com", "wikipedia.org",
       "canva.com", "pinterest.com", "tiktok.com", "amazon.com",
-      "web.archive.org", "archive.org", "github.com",
+      "web.archive.org", "archive.org", "github.com", "reddit.com",
       "/login", "/signup", "/join", "/register", "/auth",
       ".pdf", ".jpg", ".png", ".gif", ".mp4", ".zip",
       "msockid=", "utm_", "?ref="
@@ -135,7 +146,7 @@ async function readArticle(page: Page, url: string): Promise<string> {
       const main = document.querySelector("main, article, [role='main'], .post-content, .article-content, .entry-content");
       const source = main || document.body;
 
-      return ((source as HTMLElement).innerText || "").replace(/\s+/g, " ").trim().substring(0, 3000);
+      return ((source as HTMLElement).innerText || "").replace(/\s+/g, " ").trim().substring(0, 8000);
     });
 
     return text;
@@ -155,7 +166,7 @@ export async function executeSearches(
   const total = queries.length;
   const searchResults: { query: string; snippet: string }[] = [];
   const allLinks: string[] = [];
-  const PARALLEL = 3;
+  const PARALLEL = 8;
 
   // Process in parallel batches
   for (let batch = 0; batch < total; batch += PARALLEL) {
@@ -167,7 +178,7 @@ export async function executeSearches(
       onProgress?.({ type: "search", query: q, index: i, total, status: "started" });
 
       try {
-        for (let attempt = 0; attempt < 2; attempt++) {
+        for (let attempt = 0; attempt < 4; attempt++) {
           try {
             if (!browserObj) browserObj = await connectToBrowser();
             const result = await searchSearx(browserObj.page, q);
@@ -225,32 +236,49 @@ export async function readSpecificArticles(
   // Filter out null/undefined/non-string URLs that AI might have returned
   const validUrls = urls.filter(u => typeof u === "string" && u.startsWith("http"));
   const articles: { url: string; text: string }[] = [];
-  const TARGET_ARTICLES = validUrls.length;
+  const TARGET_ARTICLES = Math.min(8, validUrls.length);
 
-  for (let i = 0; i < TARGET_ARTICLES; i++) {
-    const articleUrl = validUrls[i];
-    const shortUrl = articleUrl.substring(0, 60);
-    onProgress?.({ type: "article", url: articleUrl, status: "reading" });
+  // Process articles in parallel batches to speed up execution
+  let currentIdx = 0;
+  while (currentIdx < validUrls.length && articles.length < TARGET_ARTICLES) {
+    const batchUrls = validUrls.slice(currentIdx, currentIdx + 8);
+    currentIdx += 8;
 
-    let browserObj: any = null;
-    let text = "";
-    try {
-      browserObj = await connectToBrowser();
-      text = await readArticle(browserObj.page, articleUrl);
-    } catch (err) {
-      console.warn(`[Article] ✗ Connect/Read Error for ${shortUrl}:`, err);
-    } finally {
-      if (browserObj?.browser) {
-        try { await browserObj.browser.close(); } catch {}
+    const batchPromises = batchUrls.map(async (articleUrl) => {
+      const shortUrl = articleUrl.substring(0, 60);
+      onProgress?.({ type: "article", url: articleUrl, status: "reading" });
+
+      let browserObj: any = null;
+      let text = "";
+      try {
+        browserObj = await connectToBrowser();
+        text = await readArticle(browserObj.page, articleUrl) || "";
+      } catch (err) {
+        console.warn(`[Article] ✗ Connect/Read Error for ${shortUrl}:`, err);
+      } finally {
+        if (browserObj?.browser) {
+          try { await browserObj.browser.close(); } catch {}
+        }
       }
-    }
-    if (text.length > 200) {
-      articles.push({ url: articleUrl, text });
-      onProgress?.({ type: "article", url: articleUrl, status: "done", chars: text.length });
-      console.log(`[Article] ✓ ${articles.length}/${TARGET_ARTICLES} ${shortUrl} (${text.length}c)`);
-    } else {
-      onProgress?.({ type: "article", url: articleUrl, status: "failed" });
-      console.log(`[Article] ✗ ${shortUrl} (${text.length}c)`);
+
+      return { articleUrl, shortUrl, text };
+    });
+
+    const batchResults = await Promise.all(batchPromises);
+
+    for (const res of batchResults) {
+      if (articles.length >= TARGET_ARTICLES) break; // Don't add more than we need
+
+      const { articleUrl, shortUrl, text } = res;
+      // 500c minimum to filter out "Please enable JS" or Anti-Bot block pages
+      if (text && text.length > 500) {
+        articles.push({ url: articleUrl, text });
+        onProgress?.({ type: "article", url: articleUrl, status: "done", chars: text.length });
+        console.log(`[Article] ✓ ${articles.length}/${TARGET_ARTICLES} ${shortUrl} (${text.length}c)`);
+      } else {
+        onProgress?.({ type: "article", url: articleUrl, status: "failed" });
+        console.log(`[Article] ✗ Skipping failed/blocked URL: ${shortUrl}`);
+      }
     }
   }
 

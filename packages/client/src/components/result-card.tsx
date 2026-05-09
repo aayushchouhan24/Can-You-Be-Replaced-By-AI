@@ -68,7 +68,7 @@ export function ResultCard({ result }: ResultCardProps) {
           transition={{ delay: 0.1 }}
           className="fun-card fun-card-blue p-4 sm:p-5"
         >
-          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">⏰ Projected impact</p>
+          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">⏰ Time Until Automated</p>
           <div className="flex items-baseline gap-1">
             <AnimatedNumber value={result.time} decimals={1} className={`text-2xl sm:text-3xl font-black ${riskColor}`} />
             <span className="text-sm text-[var(--muted-foreground)] font-bold">yrs</span>
@@ -83,7 +83,7 @@ export function ResultCard({ result }: ResultCardProps) {
           transition={{ delay: 0.15 }}
           className={`fun-card ${riskBg} p-4 sm:p-5`}
         >
-          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">{riskEmoji} Risk</p>
+          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">{riskEmoji} AI Replacement Risk</p>
           <AnimatedNumber value={result.risk} suffix="%" className={`text-2xl sm:text-3xl font-black ${riskColor}`} />
           <p className="text-xs text-[var(--muted-foreground)] mt-1 font-medium">model estimate</p>
         </motion.div>
@@ -95,7 +95,7 @@ export function ResultCard({ result }: ResultCardProps) {
           transition={{ delay: 0.2 }}
           className="fun-card p-4 sm:p-5"
         >
-          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">📊 Level</p>
+          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">📊 Threat Level</p>
           <span className={`inline-flex px-3 py-1 rounded-full text-xs font-bold border-2 ${
             result.riskLevel === "critical" ? "bg-[#FFF0F3] border-[var(--fun-coral)] text-[var(--fun-coral)]"
             : result.riskLevel === "high" ? "bg-[#FFF5E6] border-[var(--fun-orange)] text-[var(--fun-orange)]"
@@ -104,8 +104,12 @@ export function ResultCard({ result }: ResultCardProps) {
           }`}>
             {result.riskLevel.toUpperCase()}
           </span>
-          <div className="mt-3 flex items-center gap-2">
-            <div className="flex-1 h-3 bg-white rounded-full overflow-hidden border-2 border-[var(--border)]">
+          <div className="mt-3">
+            <div className="flex justify-between items-center mb-1">
+              <span className="text-[10px] uppercase font-bold text-[var(--muted-foreground)] tracking-wide">AI Confidence</span>
+              <span className="text-xs text-[var(--muted-foreground)] font-bold tabular-nums">{result.confidence}%</span>
+            </div>
+            <div className="w-full h-3 bg-white rounded-full overflow-hidden border-2 border-[var(--border)]">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${result.confidence}%` }}
@@ -113,12 +117,11 @@ export function ResultCard({ result }: ResultCardProps) {
                 className={`h-full rounded-r-full ${
                   result.riskLevel === "critical" ? "bg-[var(--fun-coral)]"
                   : result.riskLevel === "high" ? "bg-[var(--fun-orange)]"
-                  : result.riskLevel === "medium" ? "bg-[var(--fun-yellow)]"
+                  : result.riskLevel === "medium" ? "bg-[#F59E0B]"
                   : "bg-[var(--fun-green)]"
                 }`}
               />
             </div>
-            <span className="text-xs text-[var(--muted-foreground)] font-bold tabular-nums">{result.confidence}%</span>
           </div>
         </motion.div>
         {/* Trend */}
@@ -128,7 +131,7 @@ export function ResultCard({ result }: ResultCardProps) {
           transition={{ delay: 0.25 }}
           className="fun-card fun-card-purple p-4 sm:p-5"
         >
-          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">📈 Trend</p>
+          <p className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mb-2">📈 AI Capability Trend</p>
           <p className={`text-sm font-extrabold capitalize ${
             result.trend === "increasing" ? "text-[var(--fun-coral)]"
             : result.trend === "decreasing" ? "text-[var(--fun-green)]"

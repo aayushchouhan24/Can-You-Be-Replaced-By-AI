@@ -107,20 +107,27 @@ Only output the JSON array of strings, nothing else.`;
 
 async function selectLinksWithAI(searchResults: any[], allLinks: string[]): Promise<string[]> {
   console.log("[Bedrock] 🤖 AI is selecting the best articles...");
-  const system = `You are an AI research assistant. Given a list of search snippets and available URLs, select the 6-8 most promising URLs that are likely to contain deep, factual analysis about AI replacing jobs or developers.
+  const system = `You are an AI research assistant. Given a list of search snippets and available URLs, select the 15 most promising URLs that are likely to contain deep, factual analysis about AI replacing jobs or developers.
 Return a JSON array of strings (the exact URLs). Only output the JSON array.`;
   
-  const prompt = `Available Snippets & URLs:\n${JSON.stringify(searchResults.slice(0, 15))}\n\nAll extracted URLs:\n${JSON.stringify(allLinks.slice(0, 30))}\n\nReturn JSON array of the best 6-8 URLs to read:`;
+  const prompt = `Available Snippets & URLs:\n${JSON.stringify(searchResults.slice(0, 20))}\n\nAll extracted URLs:\n${JSON.stringify(allLinks.slice(0, 40))}\n\nReturn JSON array of the best 15 URLs to read:`;
   
   const text = await callClaude(system, prompt, 1000);
   if (text) {
     try {
       const match = text.match(/\[.*\]/s);
-      if (match) return JSON.parse(match[0]).slice(0, 8);
+      if (match) return JSON.parse(match[0]).slice(0, 15);
     } catch {}
   }
   // Fallback if AI fails
-  return allLinks.slice(0, 6);
+  return allLinks.slice(0, 15);
+}
+
+async function refineSearchWithAI(query: string, snippet: string): Promise<string> {
+  const system = "You are an AI data refiner. Compress raw scraped data into high-signal intelligence. Drop all navigation menus, ads, and noise. Return only facts.";
+  const prompt = `Raw search results for: "${query}"\n\n${snippet}\n\nExtract and summarize all specific facts, statistics, and expert opinions regarding how AI affects these skills. Return a dense, fact-packed summary.`;
+  const refined = await callClaude(system, prompt, 800);
+  return refined || snippet;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -176,10 +183,10 @@ HOW TO THINK:
 4. Use the article content as your primary evidence source.
 
 CRITICAL RULES FOR OUTPUT:
-- EXPLICIT BIAS WARNING: Treat "HTML/CSS" as extremely vulnerable to AI. They offer ZERO protection. Basic React, boilerplate code, and simple UI/UX are also highly susceptible. Do NOT treat HTML/CSS as a safe or complex skill that requires human expertise.
+- EXPLICIT BIAS WARNING: Treat "HTML/CSS" as extremely vulnerable to AI. They offer ZERO protection. Basic React, boilerplate code, copywriting, and simple UI/UX are also highly susceptible. Do NOT treat HTML/CSS as a safe or complex skill that requires human expertise. Be absolutely BRUTAL and realistic. If a user's skills are mostly easily automated, do NOT artificially soften the blow by claiming "AI cannot fully replace human creativity". Tell them they are highly likely to be replaced.
 - "news" must contain REAL facts/quotes/findings from the article content. Things like "According to [source], AI can now..." or "A 2026 report shows that...". NEVER write meta-commentary about search results failing or being blocked.
 - "actions" must include at least 2 SPECIFIC new skills or technologies to learn. Not vague advice like "keep learning" — name actual tools, frameworks, or domains.
-- "summary" should reference specific findings from the articles and give a brutally honest assessment.`;
+- "summary" should reference specific findings from the articles and give a brutally honest assessment. Do not sugarcoat.`;
 
   const prompt = `RESEARCH DATA (articles scraped from the internet):
 ${cleaned}
@@ -197,9 +204,11 @@ User's Description: "${context.about || "No description provided."}"
 Based on the article content above AND the user's personal description, assess this person:
 1. Look at their "User's Description" FIRST — this is how they define their value. Check if the research supports their claim of being "irreplaceable" in that specific niche.
 2. For each of their skills — what does the research say about AI's current ability in that area?
-3. Which of their skills are still hard for AI? If they have even ONE skill where they are highly proficient AND the research says AI struggles, their risk is LOW, even if they have many other "garbage" skills.
-4. Do not let "extra" or weak skills drag down the score if they have a clear high-proficiency anchor.
-5. What's their real, evidence-based risk?
+3. SKILL HIERARCHY OVERRIDE: If the user is highly proficient (Expert/Master/Pro) in ANY extremely complex skill (like Three.js, WebGL, Node.js, System Architecture, Robotics, deep backend logic), this MUST act as an absolute anchor. Their risk should immediately drop to LOW (< 40%), because complex engineering is highly protective.
+4. DO NOT average the score. If they have a 30% risk for Three.js and a 95% risk for HTML/CSS, their overall risk is 30% because their highest-value, hardest-to-replace skill protects them in the job market.
+5. ONLY assign HIGH risk (> 60%) if their ENTIRE profile consists of easily automated skills (HTML/CSS, basic web dev, UI/UX, copywriting) and they lack ANY complex engineering anchor.
+6. DYNAMIC CONFIDENCE: Do NOT default to 85%. If the research articles specifically discuss their exact niche or tech stack, your confidence should be HIGH (80-95). If the research is vague or misses their core complex skills, your confidence must be LOW (40-60).
+7. SUMMARY CLARITY: In your summary, explicitly explain WHAT their assigned risk level means (e.g., "A 'Low' risk level means AI will augment your workflow but cannot automate your core architecture tasks," or "A 'High' risk level means your daily tasks are directly in the crosshairs of upcoming AI agents.").
 
 Return JSON:
 {
@@ -207,8 +216,8 @@ Return JSON:
   "time": <number 0.5-8.0, based on how fast the research shows AI is advancing in this person's STRONGEST skills — if AI is barely progressing in their anchor areas, time is high; if AI is rapidly catching up, time is low>,
   "riskLevel": "low|medium|high|critical",
   "trend": "increasing|stable|decreasing",
-  "confidence": <number 40-92>,
-  "summary": "4-5 sentences referencing specific findings from the articles. Mention their strongest skills.",
+  "confidence": <number 40-95, use dynamic confidence logic>,
+  "summary": "4-5 sentences. Explicitly define what their assigned risk level (Low/Medium/High/Critical) means for their specific day-to-day job security based on the research. Mention their strongest skills.",
   "reasons": ["6 evidence-based observations about their specific skills and what the research shows"],
   "actions": ["6 concrete steps — include at least 2 specific new skills/tools/frameworks they should learn to become more irreplaceable"],
   "news": ["4 REAL facts or findings from the article content — quote or paraphrase actual information. NEVER write about search failures or access issues."]
@@ -342,9 +351,21 @@ export async function getClaudeAnalysis(
     // Phase 3: Execute Searches (parallel using multiple browser instances)
     const { searchResults, allLinks } = await executeSearches(queries, onProgress);
     
+    // Phase 3.5: Refine Search Data with AI
+    console.log("[Pipeline] 🤖 Refining search results with AI...");
+    for (let i = 0; i < searchResults.length; i += 3) {
+      const batch = searchResults.slice(i, i + 3);
+      await Promise.all(batch.map(async (res) => {
+        if (res.snippet.length > 300) {
+          res.snippet = await refineSearchWithAI(res.query, res.snippet);
+        }
+      }));
+    }
+    console.log("[Pipeline] ✓ Search results refined.");
+
     // Phase 4: AI Link Selector
     const bestUrls = await selectLinksWithAI(searchResults, allLinks);
-    console.log("[Pipeline] ✓ AI Selected " + bestUrls.length + " URLs for reading");
+    console.log("[Pipeline] ✓ AI Selected " + bestUrls.length + " URLs for reading as targets/backups");
 
     // Phase 5: Read Articles (sequential using individual browser instances)
     const articles = await readSpecificArticles(bestUrls, onProgress);
