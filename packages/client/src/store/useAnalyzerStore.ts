@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Context, AnalysisResult } from "@/types";
+import { api } from "@/lib/api";
 
 // ─── Pipeline Progress Types ───
 export interface PipelineStep {
@@ -172,7 +173,7 @@ export const useAnalyzerStore = create<AnalyzerState>()(
 
         try {
           const { user } = get();
-          const response = await fetch("/api/analyze", {
+          const response = await fetch(api("/api/analyze"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -201,7 +202,7 @@ export const useAnalyzerStore = create<AnalyzerState>()(
             polls++;
 
             try {
-              const statusRes = await fetch(`/api/jobs/${jobId}`);
+              const statusRes = await fetch(api(`/api/jobs/${jobId}`));
               if (!statusRes.ok) continue;
 
               const job = await statusRes.json();

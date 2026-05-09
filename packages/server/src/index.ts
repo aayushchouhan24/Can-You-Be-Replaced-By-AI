@@ -18,7 +18,22 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 // ── Middleware ──
-app.use(cors());
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://localhost:3001",
+  "https://skills.aayushchouhan.in",
+];
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (server-to-server, curl, etc.)
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(null, true); // Allow all in early stage, tighten later
+    }
+  },
+  credentials: true,
+}));
 app.use(express.json({ limit: "10mb" }));
 
 // ── API Routes ──
@@ -28,6 +43,11 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/results", resultsRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/jobs", jobsRoutes);
+
+// ── Health Check (for ALB / ECS) ──
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok", uptime: process.uptime() });
+});
 
 // ── Production: Serve Vite build ──
 if (process.env.NODE_ENV === "production") {

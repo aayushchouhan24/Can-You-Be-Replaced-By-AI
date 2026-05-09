@@ -1,8 +1,13 @@
 node_modules
-packages/client/dist
-packages/client/node_modules
-packages/server/dist
-packages/server/node_modules
+packages/client
 .git
+.github
 .env
+.env.*
+*.pem
+*.md
+deploy
+SEARCHRESULTHTML.HTML
+tsconfig.tsbuildinfo
+.vite
 .DS_Store

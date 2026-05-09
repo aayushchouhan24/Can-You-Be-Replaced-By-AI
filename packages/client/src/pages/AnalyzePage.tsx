@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useState, useEffect } from "react";
+import { api } from "@/lib/api";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Header } from "@/components/header";
@@ -79,7 +80,7 @@ export default function AnalyzePage() {
     if (user && !result) {
       const fetchLatest = async () => {
         try {
-          const res = await fetch(`/api/user/latest-result?userId=${user.id}`);
+          const res = await fetch(api(`/api/user/latest-result?userId=${user.id}`));
           const data = await res.json();
           if (data.latestResult) {
             loadResult(data.latestResult);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { Header } from "@/components/header";
 import { ResultCard } from "@/components/result-card";
 import { ExplanationSection } from "@/components/explanation-section";
@@ -35,7 +36,7 @@ export default function SharedResultPage() {
   useEffect(() => {
     async function fetchResult() {
       try {
-        const res = await fetch(`/api/results/${id}`);
+        const res = await fetch(api(`/api/results/${id}`));
         if (!res.ok) throw new Error("Result not found");
         const data = await res.json();
         setResult(data);

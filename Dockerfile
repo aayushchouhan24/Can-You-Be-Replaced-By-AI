@@ -1,26 +1,76 @@
-# Use Microsoft's official Playwright image to ensure Chromium runs perfectly headless in AWS ECS Fargate
-FROM mcr.microsoft.com/playwright:v1.40.0-jammy
+# ═══════════════════════════════════════════════════════════════
+# Multi-stage production Dockerfile
+# Stage 1: Build the server TypeScript
+# Stage 2: Lean runtime with Playwright browsers
+# ═══════════════════════════════════════════════════════════════
+
+# ── Stage 1: Builder ──
+FROM node:20-slim AS builder
 
 WORKDIR /app
 
-# Copy the workspace configuration
-COPY package.json package-lock.json* ./
+# Copy workspace root
+COPY package.json package-lock.json ./
 
-# Copy only the server package (we don't need the client in the backend container)
+# Copy only the server package source
 COPY packages/server ./packages/server/
 
-# Install dependencies (NPM workspaces will automatically handle the server dependencies)
-RUN npm install
+# Install all deps (including devDeps for tsc)
+RUN npm install --workspace=packages/server --include-workspace-root
 
-# Build the server TypeScript code
-RUN npm run build -w packages/server
+# Build TypeScript → JavaScript
+RUN npm run build --workspace=packages/server
 
-# Expose the API port (ALB will route traffic here)
+# ── Stage 2: Production Runtime ──
+FROM node:20-slim AS runtime
+
+WORKDIR /app
+
+# Install Playwright system dependencies (Chromium libs for headless browsing)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    fonts-liberation \
+    libasound2 \
+    libatk-bridge2.0-0 \
+    libatk1.0-0 \
+    libcups2 \
+    libdbus-1-3 \
+    libdrm2 \
+    libgbm1 \
+    libgtk-3-0 \
+    libnspr4 \
+    libnss3 \
+    libx11-xcb1 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxrandr2 \
+    xdg-utils \
+    wget \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy workspace root package files
+COPY package.json package-lock.json ./
+
+# Copy server package.json for workspace resolution
+COPY packages/server/package.json ./packages/server/package.json
+
+# Install production deps only
+RUN npm install --workspace=packages/server --include-workspace-root --omit=dev
+
+# Install Playwright Chromium browser binary
+RUN npx playwright install chromium
+
+# Copy compiled JS from builder
+COPY --from=builder /app/packages/server/dist ./packages/server/dist
+
+# Expose API port
 EXPOSE 4000
 
-# Set environment to production
 ENV NODE_ENV=production
 
-# By default, start the API Server.
-# In AWS ECS, we will override this CMD for the Worker service to run: ["npm", "run", "start:worker", "-w", "packages/server"]
-CMD ["npm", "run", "start", "-w", "packages/server"]
+# Health check for ALB
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:4000/api/health || exit 1
+
+# Default: run the API server. Override in ECS task def for worker.
+CMD ["node", "packages/server/dist/index.js"]

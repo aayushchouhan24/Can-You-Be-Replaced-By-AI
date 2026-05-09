@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { motion } from "framer-motion";
 import { Header } from "@/components/header";
 import { useAnalyzerStore } from "@/store/useAnalyzerStore";
@@ -33,7 +34,7 @@ export default function AdminPage() {
     }
     const fetchStats = async () => {
       try {
-        const res = await fetch("/api/admin/stats");
+        const res = await fetch(api("/api/admin/stats"));
         const data = await res.json();
         setStats(data);
       } catch (err) { console.error(err); }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { api } from "@/lib/api";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   X, 
@@ -48,7 +49,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     formData.append("userId", user.id);
 
     try {
-      const res = await fetch("/api/user/upload-pic", {
+      const res = await fetch(api("/api/user/upload-pic"), {
         method: "POST",
         body: formData,
       });
@@ -87,7 +88,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
       const body: Record<string, string> = { userId: user.id, name };
       if (newPassword) body.password = newPassword;
 
-      const res = await fetch("/api/user/update", {
+      const res = await fetch(api("/api/user/update"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
