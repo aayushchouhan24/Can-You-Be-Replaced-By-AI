@@ -1,0 +1,2 @@
+#!/bin/sh
+npm run build -w packages/client && npm run build -w packages/server

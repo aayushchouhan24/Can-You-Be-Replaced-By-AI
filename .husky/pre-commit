@@ -1,1 +1,2 @@
-npm run build
+#!/bin/sh
+npm run typecheck
