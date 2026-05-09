@@ -82,6 +82,7 @@ if (config.isProd) {
   app.use("/api/analyze", analyzeLimiter);
   app.use("/api/auth/login", loginLimiter);
   app.use("/api/auth/register", registerLimiter);
+}
 
 // ── API Routes ──
 app.use("/api/auth", authRoutes);
