@@ -46,11 +46,12 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     setIsUploading(true);
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("userId", user.id);
+    // Do NOT send userId in body — server reads X-User-Id header
 
     try {
       const res = await fetch(api("/api/user/upload-pic"), {
         method: "POST",
+        headers: { "X-User-Id": user.id },
         body: formData,
       });
 
@@ -72,8 +73,8 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
     // Validate password if entered
     if (newPassword) {
-      if (newPassword.length < 6) {
-        toast.error("Password must be at least 6 characters");
+      if (newPassword.length < 8) {
+        toast.error("Password must be at least 8 characters");
         return;
       }
       if (newPassword !== confirmPassword) {
@@ -85,12 +86,12 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     setIsSaving(true);
 
     try {
-      const body: Record<string, string> = { userId: user.id, name };
+      const body: Record<string, string> = { name };
       if (newPassword) body.password = newPassword;
 
       const res = await fetch(api("/api/user/update"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-User-Id": user.id },
         body: JSON.stringify(body),
       });
 

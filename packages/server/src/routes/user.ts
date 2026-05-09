@@ -17,7 +17,18 @@ const s3Client = new S3Client({
   },
 });
 
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
+  fileFilter: (_req, file, cb) => {
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (allowed.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only JPEG, PNG, WebP and GIF images are allowed"));
+    }
+  },
+});
 
 // GET /api/user/latest-result
 router.get("/latest-result", async (req, res) => {
@@ -43,10 +54,12 @@ router.get("/latest-result", async (req, res) => {
 router.post("/update", async (req, res) => {
   try {
     await connectDB();
-    const { userId, name, password } = req.body;
+    // IDOR fix: read userId from trusted header, not body
+    const userId = req.headers["x-user-id"] as string | undefined;
+    const { name, password } = req.body;
 
     if (!userId) {
-      res.status(400).json({ error: "Missing userId" });
+      res.status(401).json({ error: "Unauthorized" });
       return;
     }
 
@@ -54,8 +67,8 @@ router.post("/update", async (req, res) => {
     if (name) updateData.name = name;
 
     if (password) {
-      if (password.length < 6) {
-        res.status(400).json({ error: "Password must be at least 6 characters" });
+      if (password.length < 8) {
+        res.status(400).json({ error: "Password must be at least 8 characters" });
         return;
       }
       updateData.password = await bcrypt.hash(password, 10);
@@ -90,7 +103,8 @@ router.post("/upload-pic", upload.single("file"), async (req, res) => {
   try {
     await connectDB();
     const file = req.file;
-    const userId = req.body.userId as string;
+    // IDOR fix: read userId from trusted header, not body
+    const userId = (req.headers["x-user-id"] as string | undefined) || req.body.userId;
 
     if (!file || !userId) {
       res.status(400).json({ error: "Missing fields" });

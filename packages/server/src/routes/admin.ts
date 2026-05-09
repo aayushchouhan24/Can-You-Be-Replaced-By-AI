@@ -4,8 +4,10 @@ import { User } from "../models/User.js";
 import { AnalysisResult } from "../models/AnalysisResult.js";
 import { CloudWatchLogs, type OutputLogEvent } from "@aws-sdk/client-cloudwatch-logs";
 import { config } from "../lib/config.js";
+import { adminOnly } from "../middleware/auth.js";
 
 const router = Router();
+router.use(adminOnly); // All admin routes require X-Admin-Key
 
 // ── Stats ──────────────────────────────────────────────────────
 router.get("/stats", async (_req, res) => {

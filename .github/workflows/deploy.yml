@@ -37,6 +37,7 @@ jobs:
         run: npm run build --workspace=packages/client
         env:
           VITE_API_URL: https://api.skills.aayushchouhan.in
+          VITE_ADMIN_KEY: ${{ secrets.ADMIN_SECRET }}
 
       - name: Configure AWS
         uses: aws-actions/configure-aws-credentials@v4

@@ -29,8 +29,12 @@ app.use(cors({
   origin: (origin, callback) => {
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
+    } else if (config.isProd) {
+      // Strict in production — reject unknown origins
+      callback(new Error(`Origin ${origin} not allowed by CORS`));
     } else {
-      callback(null, true); // Allow all in early stage, tighten later
+      // Permissive in dev for tooling (Postman, etc.)
+      callback(null, true);
     }
   },
   credentials: true,
@@ -50,20 +54,34 @@ if (config.isProd) {
 
   // Analyze: 3 per day per IP
   const analyzeLimiter = rateLimit({
-    windowMs: 24 * 60 * 60 * 1000, // 24 hours
+    windowMs: 24 * 60 * 60 * 1000,
     max: 3,
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => req.ip || "unknown",
-    message: {
-      error: "RATE_LIMIT_DAILY",
-      message: "You've used all 3 free analyses for today. Come back tomorrow!",
-    },
+    message: { error: "RATE_LIMIT_DAILY", message: "You've used all 3 free analyses for today. Come back tomorrow!" },
+  });
+
+  // Auth: stricter limits to prevent brute-force / account farming
+  const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many login attempts. Please wait 15 minutes." },
+  });
+  const registerLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 8,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many registration attempts. Please wait 15 minutes." },
   });
 
   app.use("/api", generalLimiter);
   app.use("/api/analyze", analyzeLimiter);
-}
+  app.use("/api/auth/login", loginLimiter);
+  app.use("/api/auth/register", registerLimiter);
 
 // ── API Routes ──
 app.use("/api/auth", authRoutes);
