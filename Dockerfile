@@ -16,7 +16,7 @@ COPY package.json package-lock.json ./
 COPY packages/server ./packages/server/
 
 # Install all deps (including devDeps for tsc)
-RUN npm install --workspace=packages/server --include-workspace-root
+RUN npm install --workspace=packages/server --include-workspace-root --ignore-scripts
 
 # Build TypeScript → JavaScript
 RUN npm run build --workspace=packages/server
@@ -55,7 +55,7 @@ COPY package.json package-lock.json ./
 COPY packages/server/package.json ./packages/server/package.json
 
 # Install production deps only
-RUN npm install --workspace=packages/server --include-workspace-root --omit=dev
+RUN npm install --workspace=packages/server --include-workspace-root --omit=dev --ignore-scripts
 
 # Install Playwright Chromium browser binary
 RUN npx playwright install chromium
