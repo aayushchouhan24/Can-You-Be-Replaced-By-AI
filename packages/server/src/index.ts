@@ -9,6 +9,7 @@ import analyzeRoutes from "./routes/analyze.js";
 import adminRoutes from "./routes/admin.js";
 import resultsRoutes from "./routes/results.js";
 import userRoutes from "./routes/user.js";
+import jobsRoutes from "./routes/jobs.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -26,6 +27,7 @@ app.use("/api/analyze", analyzeRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/results", resultsRoutes);
 app.use("/api/user", userRoutes);
+app.use("/api/jobs", jobsRoutes);
 
 // ── Production: Serve Vite build ──
 if (process.env.NODE_ENV === "production") {

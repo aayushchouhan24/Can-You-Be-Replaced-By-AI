@@ -5,11 +5,6 @@ export const skillsDatabase: Skill[] = [
   {
     id: "react", name: "React", category: "Frontend",
     automationWeight: 0.55, humanDependency: 0.5, complexity: 0.6, repeatability: 0.5,
-    children: [
-      { id: "react-hooks", name: "React Hooks", category: "Frontend", automationWeight: 0.5, humanDependency: 0.5, complexity: 0.6, repeatability: 0.45 },
-      { id: "react-state", name: "State Management", category: "Frontend", automationWeight: 0.45, humanDependency: 0.55, complexity: 0.65, repeatability: 0.4 },
-      { id: "react-ssr", name: "Server Components", category: "Frontend", automationWeight: 0.4, humanDependency: 0.6, complexity: 0.7, repeatability: 0.35 },
-    ],
   },
   {
     id: "vue", name: "Vue.js", category: "Frontend",
@@ -26,10 +21,6 @@ export const skillsDatabase: Skill[] = [
   {
     id: "html-css", name: "HTML/CSS", category: "Frontend",
     automationWeight: 0.75, humanDependency: 0.3, complexity: 0.3, repeatability: 0.8,
-    children: [
-      { id: "responsive-design", name: "Responsive Design", category: "Frontend", automationWeight: 0.65, humanDependency: 0.4, complexity: 0.4, repeatability: 0.7 },
-      { id: "css-animations", name: "CSS Animations", category: "Frontend", automationWeight: 0.5, humanDependency: 0.55, complexity: 0.5, repeatability: 0.5 },
-    ],
   },
   {
     id: "threejs", name: "Three.js / WebGL", category: "Frontend",
@@ -43,18 +34,10 @@ export const skillsDatabase: Skill[] = [
   {
     id: "nodejs", name: "Node.js", category: "Backend",
     automationWeight: 0.5, humanDependency: 0.55, complexity: 0.6, repeatability: 0.45,
-    children: [
-      { id: "express", name: "Express.js", category: "Backend", automationWeight: 0.6, humanDependency: 0.4, complexity: 0.4, repeatability: 0.65 },
-      { id: "nestjs", name: "NestJS", category: "Backend", automationWeight: 0.45, humanDependency: 0.55, complexity: 0.7, repeatability: 0.4 },
-    ],
   },
   {
     id: "python", name: "Python", category: "Backend",
     automationWeight: 0.55, humanDependency: 0.5, complexity: 0.5, repeatability: 0.5,
-    children: [
-      { id: "django", name: "Django", category: "Backend", automationWeight: 0.55, humanDependency: 0.45, complexity: 0.55, repeatability: 0.55 },
-      { id: "fastapi", name: "FastAPI", category: "Backend", automationWeight: 0.5, humanDependency: 0.5, complexity: 0.55, repeatability: 0.5 },
-    ],
   },
   {
     id: "java", name: "Java", category: "Backend",
@@ -84,11 +67,6 @@ export const skillsDatabase: Skill[] = [
   {
     id: "machine-learning", name: "Machine Learning", category: "Data",
     automationWeight: 0.35, humanDependency: 0.7, complexity: 0.85, repeatability: 0.3,
-    children: [
-      { id: "deep-learning", name: "Deep Learning", category: "Data", automationWeight: 0.3, humanDependency: 0.75, complexity: 0.9, repeatability: 0.25 },
-      { id: "nlp", name: "NLP", category: "Data", automationWeight: 0.4, humanDependency: 0.65, complexity: 0.8, repeatability: 0.3 },
-      { id: "computer-vision", name: "Computer Vision", category: "Data", automationWeight: 0.35, humanDependency: 0.7, complexity: 0.85, repeatability: 0.3 },
-    ],
   },
   {
     id: "data-engineering", name: "Data Engineering", category: "Data",
@@ -98,11 +76,6 @@ export const skillsDatabase: Skill[] = [
   {
     id: "ui-ux", name: "UI/UX Design", category: "Design",
     automationWeight: 0.45, humanDependency: 0.7, complexity: 0.65, repeatability: 0.3,
-    children: [
-      { id: "user-research", name: "User Research", category: "Design", automationWeight: 0.3, humanDependency: 0.85, complexity: 0.7, repeatability: 0.2 },
-      { id: "prototyping", name: "Prototyping", category: "Design", automationWeight: 0.55, humanDependency: 0.5, complexity: 0.5, repeatability: 0.45 },
-      { id: "design-systems", name: "Design Systems", category: "Design", automationWeight: 0.4, humanDependency: 0.65, complexity: 0.7, repeatability: 0.35 },
-    ],
   },
   {
     id: "graphic-design", name: "Graphic Design", category: "Design",
@@ -120,10 +93,6 @@ export const skillsDatabase: Skill[] = [
   {
     id: "devops", name: "DevOps / CI/CD", category: "DevOps",
     automationWeight: 0.6, humanDependency: 0.45, complexity: 0.6, repeatability: 0.65,
-    children: [
-      { id: "docker", name: "Docker", category: "DevOps", automationWeight: 0.55, humanDependency: 0.45, complexity: 0.55, repeatability: 0.6 },
-      { id: "kubernetes", name: "Kubernetes", category: "DevOps", automationWeight: 0.45, humanDependency: 0.6, complexity: 0.75, repeatability: 0.45 },
-    ],
   },
   {
     id: "cloud", name: "Cloud (AWS/GCP/Azure)", category: "DevOps",
@@ -196,10 +165,6 @@ export const skillsDatabase: Skill[] = [
   {
     id: "testing-qa", name: "Testing / QA", category: "Engineering",
     automationWeight: 0.7, humanDependency: 0.35, complexity: 0.45, repeatability: 0.75,
-    children: [
-      { id: "manual-testing", name: "Manual Testing", category: "Engineering", automationWeight: 0.8, humanDependency: 0.25, complexity: 0.3, repeatability: 0.85 },
-      { id: "automation-testing", name: "Test Automation", category: "Engineering", automationWeight: 0.55, humanDependency: 0.5, complexity: 0.6, repeatability: 0.55 },
-    ],
   },
   {
     id: "system-design", name: "System Design / Architecture", category: "Engineering",
@@ -235,28 +200,14 @@ export const skillsDatabase: Skill[] = [
   {
     id: "robotics", name: "Robotics", category: "Robotics & Hardware",
     automationWeight: 0.15, humanDependency: 0.85, complexity: 0.9, repeatability: 0.15,
-    children: [
-      { id: "ros", name: "ROS / ROS2", category: "Robotics & Hardware", automationWeight: 0.2, humanDependency: 0.8, complexity: 0.85, repeatability: 0.2 },
-      { id: "robot-kinematics", name: "Robot Kinematics", category: "Robotics & Hardware", automationWeight: 0.15, humanDependency: 0.85, complexity: 0.9, repeatability: 0.15 },
-      { id: "motion-planning", name: "Motion Planning", category: "Robotics & Hardware", automationWeight: 0.2, humanDependency: 0.8, complexity: 0.88, repeatability: 0.2 },
-    ],
   },
   {
     id: "electronics", name: "Electronics", category: "Robotics & Hardware",
     automationWeight: 0.15, humanDependency: 0.85, complexity: 0.8, repeatability: 0.2,
-    children: [
-      { id: "pcb-design", name: "PCB Design", category: "Robotics & Hardware", automationWeight: 0.2, humanDependency: 0.8, complexity: 0.8, repeatability: 0.25 },
-      { id: "circuit-design", name: "Circuit Design", category: "Robotics & Hardware", automationWeight: 0.15, humanDependency: 0.85, complexity: 0.85, repeatability: 0.2 },
-      { id: "signal-processing", name: "Signal Processing", category: "Robotics & Hardware", automationWeight: 0.25, humanDependency: 0.75, complexity: 0.85, repeatability: 0.25 },
-    ],
   },
   {
     id: "iot", name: "IoT Development", category: "Robotics & Hardware",
     automationWeight: 0.25, humanDependency: 0.75, complexity: 0.75, repeatability: 0.3,
-    children: [
-      { id: "mqtt-protocols", name: "MQTT / IoT Protocols", category: "Robotics & Hardware", automationWeight: 0.3, humanDependency: 0.65, complexity: 0.65, repeatability: 0.4 },
-      { id: "sensor-fusion", name: "Sensor Fusion", category: "Robotics & Hardware", automationWeight: 0.2, humanDependency: 0.8, complexity: 0.85, repeatability: 0.2 },
-    ],
   },
   {
     id: "arduino", name: "Arduino", category: "Robotics & Hardware",

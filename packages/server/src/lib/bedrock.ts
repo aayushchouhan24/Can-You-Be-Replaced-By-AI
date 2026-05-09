@@ -2,12 +2,12 @@ import {
   BedrockRuntimeClient,
   ConverseCommand,
 } from "@aws-sdk/client-bedrock-runtime";
-import { deepResearch, disconnectBrowser } from "./browser-search.js";
-import type { ProgressCallback, QueryDef } from "./browser-search.js";
+import { connectToBrowser, executeSearches, readSpecificArticles, disconnectBrowser } from "./browser-search.js";
+import type { ProgressCallback, ProgressEvent } from "./browser-search.js";
 import { config } from "./config.js";
 
 // Re-export for routes
-export type { ProgressCallback, ProgressEvent } from "./browser-search.js";
+export type { ProgressCallback, ProgressEvent };
 
 // ═══════════════════════════════════════════════════════════════
 //  CONFIG
@@ -52,10 +52,11 @@ export interface ClaudeAnalysisResult {
 }
 
 // ─── Call Claude ───
-async function callClaude(system: string, prompt: string, maxTokens = 4096): Promise<string | null> {
+async function callClaude(system: string, prompt: string, maxTokens = 4096, fallback = false): Promise<string | null> {
   try {
+    const modelIdToUse = fallback ? "us.anthropic.claude-3-5-sonnet-20241022-v2:0" : MODEL_ID;
     const command = new ConverseCommand({
-      modelId: MODEL_ID,
+      modelId: modelIdToUse,
       system: [{ text: system }],
       messages: [{ role: "user", content: [{ text: prompt }] }],
       inferenceConfig: { maxTokens, temperature: 0.7 },
@@ -64,6 +65,10 @@ async function callClaude(system: string, prompt: string, maxTokens = 4096): Pro
     return (response.output?.message?.content?.[0] as { text?: string })?.text ?? null;
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
+    if (!fallback && msg.includes("model identifier is invalid")) {
+      console.warn("[Bedrock] Invalid model ID configured. Falling back to Sonnet 3.5...");
+      return callClaude(system, prompt, maxTokens, true);
+    }
     console.error("[Bedrock] Call failed:", msg);
     if (msg.includes("looping")) throw error;
     return null;
@@ -71,83 +76,51 @@ async function callClaude(system: string, prompt: string, maxTokens = 4096): Pro
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  SMART QUERY GENERATION — covers EVERY skill
+//  AI AGENTS
 // ═══════════════════════════════════════════════════════════════
 
-function generateSmartQueries(
-  skills: string[],
-  context: { workType: string; yearsExperience: number }
-): QueryDef[] {
-  const queries: QueryDef[] = [];
+async function planSearchesWithAI(skills: string[], context: any): Promise<string[]> {
+  console.log("[Bedrock] 🤖 AI is planning searches...");
+const system = `You are an AI research planner. Your goal is to investigate how fast AI is replacing specific skills by the year 2026.
 
-  // ── 1. Group similar skills to avoid redundant searches ──
-  const groups: Record<string, string[]> = {};
-  const groupMap: Record<string, string> = {
-    "HTML/CSS": "frontend-styling", "Responsive Design": "frontend-styling", "CSS Animations": "frontend-styling",
-    "React": "react", "React Hooks": "react", "State Management": "react", "Server Components": "react",
-    "Vue.js": "frontend-frameworks", "Angular": "frontend-frameworks",
-    "Next.js": "fullstack-meta", "TypeScript": "fullstack-meta",
-    "Node.js": "backend-js", "Express.js": "backend-js", "NestJS": "backend-js",
-    "Python": "python", "FastAPI": "python",
-    "Java": "java-rust", "Rust": "java-rust",
-    "SQL / Databases": "data", "Data Analysis": "data",
-    "Machine Learning": "ai-ml", "NLP": "ai-ml", "Deep Learning": "ai-ml", "Computer Vision": "ai-ml",
-    "UI/UX Design": "design", "User Research": "design", "Prototyping": "design",
-    "Graphic Design": "creative", "Motion Design": "creative", "Video Editing": "creative",
-    "3D Modeling": "3d",
-    "DevOps / CI/CD": "devops", "Docker": "devops", "Cloud (AWS/GCP/Azure)": "devops",
-    "Cybersecurity": "security",
-    "Project Management": "management", "Product Management": "management",
-    "Content Writing": "content", "SEO": "content",
-    "React Native": "mobile", "Flutter": "mobile", "Android / Kotlin": "mobile",
-    "Testing / QA": "testing", "Test Automation": "testing",
-    "System Design / Architecture": "architecture",
-    "Game Development": "game-dev",
-    "Embedded Systems / IoT": "hardware", "Robotics": "hardware", "Electronics": "hardware",
-    "IoT Development": "hardware", "Arduino": "hardware", "Raspberry Pi": "hardware",
-    "3D Printing / CAD": "cad",
-    "Three.js / WebGL": "3d-web",
-  };
+Return a JSON array of Google search queries.
 
-  for (const skill of skills) {
-    const group = groupMap[skill] || skill.toLowerCase().replace(/[^a-z]/g, "-");
-    if (!groups[group]) groups[group] = [];
-    groups[group].push(skill);
+CRITICAL RULES:
+1. FILTER OUT GARBAGE: Entirely drop overly specific sub-skills (like "React Hooks", "State Management", "Server Components") since they are just features of React/Next.js and will pollute search results. Also drop extremely vague terms (like "Web", "Code", "Computer"). Do not search for them.
+2. GROUP EFFICIENTLY: Group related core skills into ONE query. For example: React, Vue, Angular → "can AI replace frontend web developers 2026". Docker, CI/CD → "can AI replace DevOps 2026".
+3. UNIQUE: Skills that are truly distinct (e.g. "Cybersecurity" vs "3D Modeling") MUST get their own search.
+4. Each query should be specific and searchable. Aim for 10-15 highly targeted queries, NEVER more than 20.
+
+Only output the JSON array of strings, nothing else.`;
+  
+  const prompt = `User has ${skills.length} skills: ${skills.join(", ")}\nUser Description: ${context.about || "none"}\n\nReturn JSON array of search queries:`;
+  const text = await callClaude(system, prompt, 2000);
+  if (text) {
+    try {
+      const match = text.match(/\[[\s\S]*\]/);
+      if (match) return JSON.parse(match[0]);
+    } catch {}
   }
+  // Fallback if AI fails
+  return skills.slice(0, 10).map(s => `can AI replace ${s} professionals 2026`);
+}
 
-  // ── 2. Generate one search per group ──
-  for (const [groupKey, groupSkills] of Object.entries(groups)) {
-    if (groupSkills.length === 1) {
-      queries.push({
-        label: `AI vs ${groupSkills[0]}`,
-        query: `can AI replace ${groupSkills[0]} developers 2026`,
-      });
-    } else {
-      // Group search: "can AI replace React hooks state management developers 2026"
-      const skillNames = groupSkills.slice(0, 3).join(" ");
-      queries.push({
-        label: `AI vs ${groupSkills.join(", ")}`,
-        query: `can AI replace ${skillNames} developers 2026`,
-      });
-    }
+async function selectLinksWithAI(searchResults: any[], allLinks: string[]): Promise<string[]> {
+  console.log("[Bedrock] 🤖 AI is selecting the best articles...");
+  const system = `You are an AI research assistant. Given a list of search snippets and available URLs, select the 6-8 most promising URLs that are likely to contain deep, factual analysis about AI replacing jobs or developers.
+Return a JSON array of strings (the exact URLs). Only output the JSON array.`;
+  
+  const prompt = `Available Snippets & URLs:\n${JSON.stringify(searchResults.slice(0, 15))}\n\nAll extracted URLs:\n${JSON.stringify(allLinks.slice(0, 30))}\n\nReturn JSON array of the best 6-8 URLs to read:`;
+  
+  const text = await callClaude(system, prompt, 1000);
+  if (text) {
+    try {
+      const match = text.match(/\[.*\]/s);
+      if (match) return JSON.parse(match[0]).slice(0, 8);
+    } catch {}
   }
-
-  // ── 3. Add job market + general context searches ──
-  queries.push({
-    label: "Job market overview",
-    query: `${context.workType} developer job market 2026 hiring trends`,
-  });
-  queries.push({
-    label: "AI coding tools capability",
-    query: "what can AI coding tools actually build 2026 limitations",
-  });
-  queries.push({
-    label: "AI replacement news",
-    query: "companies laying off developers replacing with AI 2026",
-  });
-
-  console.log(`[Bedrock] ✓ Generated ${queries.length} searches covering ${skills.length} skills`);
-  return queries;
+  // Fallback if AI fails
+  return allLinks.slice(0, 6);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -176,14 +149,7 @@ function cleanResearch(raw: string, maxChars = 12000): string {
 async function analyzeWithResearch(
   skills: string[],
   proficiency: Record<string, number>,
-  context: { 
-    workType: string; 
-    enrollment: string;
-    clientInteraction: number; 
-    creativityLevel: number; 
-    skillYears: number;
-    about: string;
-  },
+  context: any,
   research: string,
   onProgress?: ProgressCallback
 ): Promise<ClaudeAnalysisResult | null> {
@@ -210,9 +176,10 @@ HOW TO THINK:
 4. Use the article content as your primary evidence source.
 
 CRITICAL RULES FOR OUTPUT:
-- "news" must contain REAL facts/quotes/findings from the article content. Things like "According to [source], AI can now..." or "A 2026 report shows that...". NEVER write meta-commentary about search results failing or being blocked. If you can't find specific facts, write about real AI developments you know about.
+- EXPLICIT BIAS WARNING: Treat "HTML/CSS" as extremely vulnerable to AI. They offer ZERO protection. Basic React, boilerplate code, and simple UI/UX are also highly susceptible. Do NOT treat HTML/CSS as a safe or complex skill that requires human expertise.
+- "news" must contain REAL facts/quotes/findings from the article content. Things like "According to [source], AI can now..." or "A 2026 report shows that...". NEVER write meta-commentary about search results failing or being blocked.
 - "actions" must include at least 2 SPECIFIC new skills or technologies to learn. Not vague advice like "keep learning" — name actual tools, frameworks, or domains.
-- "summary" should reference specific findings from the articles.`;
+- "summary" should reference specific findings from the articles and give a brutally honest assessment.`;
 
   const prompt = `RESEARCH DATA (articles scraped from the internet):
 ${cleaned}
@@ -342,7 +309,7 @@ JSON only:`;
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  MAIN PIPELINE
+//  MAIN AGENTIC PIPELINE
 // ═══════════════════════════════════════════════════════════════
 
 export async function getClaudeAnalysis(
@@ -358,32 +325,47 @@ export async function getClaudeAnalysis(
   },
   onProgress?: ProgressCallback
 ): Promise<ClaudeAnalysisResult | null> {
+  let browserObj: any = null;
+
   try {
-    console.log("[Pipeline] 🚀 Skills (" + skills.length + "): " + skills.join(", "));
+    console.log("[Pipeline] 🚀 Agentic Pipeline Started for " + skills.length + " skills");
 
-    // Phase 0: Generate queries covering EVERY skill (no Claude call needed)
-    const queries = generateSmartQueries(skills, { workType: context.workType, yearsExperience: context.skillYears });
-    console.log("[Pipeline] ✓ " + queries.length + " queries covering all " + skills.length + " skills");
-    onProgress?.({ type: "ai_queries", queries: queries.map(q => q.query) });
+    // Phase 1: AI Planner
+    const queries = await planSearchesWithAI(skills, context);
+    console.log("[Pipeline] ✓ AI Planned " + queries.length + " searches");
+    onProgress?.({ type: "ai_queries", queries });
 
-    // Phase 1: Parallel research (with timeout for Lambda/serverless)
-    let research: string;
-    try {
-      const RESEARCH_TIMEOUT = 120_000; // 2 minutes max for research
-      const researchPromise = deepResearch(queries, onProgress);
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("RESEARCH_TIMEOUT")), RESEARCH_TIMEOUT)
-      );
-      research = await Promise.race([researchPromise, timeoutPromise]);
-    } catch (browserError: unknown) {
-      const msg = browserError instanceof Error ? browserError.message : "Unknown";
-      console.error("[Pipeline] Research failed: " + msg);
-      onProgress?.({ type: "error", message: "Research unavailable — using AI knowledge" });
-      research = "Could not fetch live data. Analyze based on your training knowledge for: " + skills.join(", ");
+    // Phase 2: Connect to Browser (now handled per search)
+    onProgress?.({ type: "connect", status: "starting" });
+    onProgress?.({ type: "connect", status: "connected" });
+
+    // Phase 3: Execute Searches (parallel using multiple browser instances)
+    const { searchResults, allLinks } = await executeSearches(queries, onProgress);
+    
+    // Phase 4: AI Link Selector
+    const bestUrls = await selectLinksWithAI(searchResults, allLinks);
+    console.log("[Pipeline] ✓ AI Selected " + bestUrls.length + " URLs for reading");
+
+    // Phase 5: Read Articles (sequential using individual browser instances)
+    const articles = await readSpecificArticles(bestUrls, onProgress);
+
+    // Assemble Research
+    const sections: string[] = [];
+    if (searchResults.length > 0) {
+      sections.push("## SEARCH RESULTS OVERVIEW\n" + searchResults.map(r => `### ${r.query}\n${r.snippet}`).join("\n\n"));
+    }
+    if (articles.length > 0) {
+      sections.push("## FULL ARTICLE CONTENT\n" + articles.map(a => `### Source: ${a.url.substring(0, 80)}\n${a.text}`).join("\n\n---\n\n"));
+    }
+    const combinedResearch = sections.join("\n\n===\n\n");
+    onProgress?.({ type: "research_done", totalSearches: queries.length, totalArticles: articles.length, totalChars: combinedResearch.length, sections: sections.length });
+
+    if (combinedResearch.length < 100) {
+      console.warn("[Pipeline] Research returned empty data.");
     }
 
-    // Phase 2: Think and analyze
-    const result = await analyzeWithResearch(skills, proficiency, context, research, onProgress);
+    // Phase 6: AI Final Analysis
+    const result = await analyzeWithResearch(skills, proficiency, context, combinedResearch, onProgress);
     if (!result) {
       onProgress?.({ type: "error", message: "Analysis failed" });
       return null;
@@ -391,8 +373,7 @@ export async function getClaudeAnalysis(
 
     return result;
   } catch (error) {
-    await disconnectBrowser();
-    console.error("[Pipeline] Fatal:", error);
+    console.error("[Pipeline] Fatal Error:", error);
     return null;
   }
 }

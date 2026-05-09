@@ -34,6 +34,18 @@ export interface QueryDef {
   query: string;
 }
 
+export async function connectToBrowser() {
+  const browser = await chromium.connectOverCDP({
+    endpointURL: `ws://${SERVER_IP}/devtools/browser`,
+    headers: { "x-api-key": API_KEY },
+  });
+  const ctx = await browser.newContext({
+    userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  });
+  const page = await ctx.newPage();
+  return { browser, ctx, page };
+}
+
 export async function disconnectBrowser(): Promise<void> {}
 
 // ═══════════════════════════════════════════════════════════════
@@ -99,9 +111,9 @@ async function searchSearx(page: Page, query: string): Promise<SearchResult> {
     });
 
     return { snippet, links: links.slice(0, 6) };
-  });
+  }).catch(() => null);
 
-  return result;
+  return result || { snippet: "", links: [] };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -133,128 +145,114 @@ async function readArticle(page: Page, url: string): Promise<string> {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  DEEP RESEARCH — search + read articles like a real human
+//  AGENTIC SEARCH PHASE
 // ═══════════════════════════════════════════════════════════════
 
-export async function deepResearch(
-  queryDefs: QueryDef[],
+export async function executeSearches(
+  queries: string[],
   onProgress?: ProgressCallback
-): Promise<string> {
-  const startTime = Date.now();
-  const total = queryDefs.length;
-  console.log(`[Research] 🚀 ${total} searches + article deep-dives...`);
-  onProgress?.({ type: "connect", status: "starting" });
-
-  const browser = await chromium.connectOverCDP({
-    endpointURL: `ws://${SERVER_IP}/devtools/browser`,
-    headers: { "x-api-key": API_KEY },
-  });
-  console.log("[Browser] ✓ Connected");
-
-  const ctx = await browser.newContext({
-    userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-  });
-  const page = await ctx.newPage();
-  onProgress?.({ type: "connect", status: "connected" });
-
-  // ── Phase 1: Search — collect snippets AND links ──
-  const searchResults: { label: string; snippet: string }[] = [];
+) {
+  const total = queries.length;
+  const searchResults: { query: string; snippet: string }[] = [];
   const allLinks: string[] = [];
+  const PARALLEL = 3;
 
-  for (let i = 0; i < total; i++) {
-    const qd = queryDefs[i];
-    onProgress?.({ type: "search", query: qd.query, index: i, total, status: "started" });
+  // Process in parallel batches
+  for (let batch = 0; batch < total; batch += PARALLEL) {
+    const batchQueries = queries.slice(batch, batch + PARALLEL);
+    
+    const batchPromises = batchQueries.map(async (q, batchIdx) => {
+      const i = batch + batchIdx;
+      let browserObj: any = null;
+      onProgress?.({ type: "search", query: q, index: i, total, status: "started" });
 
-    for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const result = await searchSearx(page, qd.query);
-        if (result.snippet.length > 50) {
-          searchResults.push({ label: qd.label, snippet: result.snippet });
-          // Collect unique links for article reading
-          for (const link of result.links) {
-            if (!allLinks.includes(link)) allLinks.push(link);
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            if (!browserObj) browserObj = await connectToBrowser();
+            const result = await searchSearx(browserObj.page, q);
+            if (result && result.snippet && result.snippet.length > 50) {
+              onProgress?.({ type: "search", query: q, index: i, total, status: "done", chars: result.snippet.length });
+              console.log(`[Search] ✓ ${i + 1}/${total} "${q.substring(0, 50)}" (${result.snippet.length}c, ${result.links.length} links)`);
+              return { query: q, snippet: result.snippet, links: result.links || [] };
+            } else {
+              throw new Error("Search returned empty or null result");
+            }
+          } catch (err) {
+            if (browserObj?.browser) {
+              try { await browserObj.browser.close(); } catch {}
+              browserObj = null; // Force reconnect on retry
+            }
+            const msg = ((err as Error).message || "").substring(0, 50);
+            if (attempt === 0) {
+              console.warn(`[Search] ↻ "${q.substring(0, 25)}" — ${msg}`);
+            } else {
+              console.warn(`[Search] ✗ "${q.substring(0, 25)}" — ${msg}`);
+              onProgress?.({ type: "search", query: q, index: i, total, status: "failed" });
+            }
           }
-          onProgress?.({ type: "search", query: qd.query, index: i, total, status: "done", chars: result.snippet.length });
-          console.log(`[Search] ✓ ${i + 1}/${total} "${qd.label}" (${result.snippet.length}c, ${result.links.length} links)`);
-          break;
         }
-      } catch (err) {
-        const msg = ((err as Error).message || "").substring(0, 50);
-        if (attempt === 0) {
-          console.warn(`[Search] ↻ "${qd.label.substring(0, 25)}" — ${msg}`);
-        } else {
-          console.warn(`[Search] ✗ "${qd.label.substring(0, 25)}" — ${msg}`);
-          onProgress?.({ type: "search", query: qd.query, index: i, total, status: "failed" });
+        return null;
+      } finally {
+        if (browserObj?.browser) {
+          try { await browserObj.browser.close(); } catch {}
+        }
+      }
+    });
+
+    const batchResults = await Promise.all(batchPromises);
+    for (const r of batchResults) {
+      if (r) {
+        searchResults.push({ query: r.query, snippet: r.snippet });
+        for (const link of r.links) {
+          if (!allLinks.includes(link)) allLinks.push(link);
         }
       }
     }
   }
 
-  // ── Phase 2: Read actual articles — this is where real data comes from ──
-  const TARGET_ARTICLES = 8;
+  return { searchResults, allLinks };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  AGENTIC READING PHASE
+// ═══════════════════════════════════════════════════════════════
+
+export async function readSpecificArticles(
+  urls: string[],
+  onProgress?: ProgressCallback
+) {
+  // Filter out null/undefined/non-string URLs that AI might have returned
+  const validUrls = urls.filter(u => typeof u === "string" && u.startsWith("http"));
   const articles: { url: string; text: string }[] = [];
+  const TARGET_ARTICLES = validUrls.length;
 
-  if (allLinks.length > 0) {
-    // Deduplicate by domain — don't read 5 articles from the same site
-    const seenDomains = new Set<string>();
-    const diverseLinks: string[] = [];
-    for (const link of allLinks) {
-      try {
-        const domain = new URL(link).hostname;
-        if (!seenDomains.has(domain)) {
-          seenDomains.add(domain);
-          diverseLinks.push(link);
-        } else if (diverseLinks.length < TARGET_ARTICLES * 2) {
-          diverseLinks.push(link); // allow some repeats as fallback
-        }
-      } catch { diverseLinks.push(link); }
-    }
+  for (let i = 0; i < TARGET_ARTICLES; i++) {
+    const articleUrl = validUrls[i];
+    const shortUrl = articleUrl.substring(0, 60);
+    onProgress?.({ type: "article", url: articleUrl, status: "reading" });
 
-    const toRead = diverseLinks.slice(0, TARGET_ARTICLES + 4); // try extra in case some fail
-    console.log(`[Research] 📚 Reading up to ${toRead.length} articles for real content...`);
-
-    for (let i = 0; i < toRead.length && articles.length < TARGET_ARTICLES; i++) {
-      const articleUrl = toRead[i];
-      const shortUrl = articleUrl.substring(0, 60);
-      onProgress?.({ type: "article", url: articleUrl, status: "reading" });
-
-      const text = await readArticle(page, articleUrl);
-      if (text.length > 200) {
-        articles.push({ url: articleUrl, text });
-        onProgress?.({ type: "article", url: articleUrl, status: "done", chars: text.length });
-        console.log(`[Article] ✓ ${articles.length}/${TARGET_ARTICLES} ${shortUrl} (${text.length}c)`);
-      } else {
-        onProgress?.({ type: "article", url: articleUrl, status: "failed" });
-        console.log(`[Article] ✗ ${shortUrl} (${text.length}c)`);
+    let browserObj: any = null;
+    let text = "";
+    try {
+      browserObj = await connectToBrowser();
+      text = await readArticle(browserObj.page, articleUrl);
+    } catch (err) {
+      console.warn(`[Article] ✗ Connect/Read Error for ${shortUrl}:`, err);
+    } finally {
+      if (browserObj?.browser) {
+        try { await browserObj.browser.close(); } catch {}
       }
     }
+    if (text.length > 200) {
+      articles.push({ url: articleUrl, text });
+      onProgress?.({ type: "article", url: articleUrl, status: "done", chars: text.length });
+      console.log(`[Article] ✓ ${articles.length}/${TARGET_ARTICLES} ${shortUrl} (${text.length}c)`);
+    } else {
+      onProgress?.({ type: "article", url: articleUrl, status: "failed" });
+      console.log(`[Article] ✗ ${shortUrl} (${text.length}c)`);
+    }
   }
 
-  try { await browser.close(); } catch {}
-
-  // ── Assemble: search snippets (brief) + article content (detailed) ──
-  const sections: string[] = [];
-
-  // Search snippets give broad overview
-  if (searchResults.length > 0) {
-    sections.push("## SEARCH RESULTS OVERVIEW\n" +
-      searchResults.map(r => `### ${r.label}\n${r.snippet}`).join("\n\n"));
-  }
-
-  // Article content gives real, deep data
-  if (articles.length > 0) {
-    sections.push("## FULL ARTICLE CONTENT\n" +
-      articles.map(a => `### Source: ${a.url.substring(0, 80)}\n${a.text}`).join("\n\n---\n\n"));
-  }
-
-  const combined = sections.join("\n\n===\n\n");
-  const articleCount = articles.length;
-
-  onProgress?.({ type: "research_done", totalSearches: total, totalArticles: articleCount, totalChars: combined.length, sections: sections.length });
-
-  const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-  console.log(`[Research] ✓ ${searchResults.length}/${total} searches + ${articleCount} articles read, ${combined.length} chars in ${elapsed}s`);
-
-  if (combined.length < 100) throw new Error("RESEARCH_EMPTY — No meaningful data returned");
-  return combined;
+  return articles;
 }

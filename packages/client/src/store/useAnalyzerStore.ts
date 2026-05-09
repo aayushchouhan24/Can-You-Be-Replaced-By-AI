@@ -188,157 +188,67 @@ export const useAnalyzerStore = create<AnalyzerState>()(
             throw new Error(err.error || "Analysis failed");
           }
 
-          // ── Read SSE stream ──
-          const reader = response.body?.getReader();
-          if (!reader) throw new Error("No stream available");
+          const { jobId } = await response.json();
+          if (!jobId) throw new Error("No job ID returned");
 
-          const decoder = new TextDecoder();
-          let buffer = "";
+          // ── Poll for job status ──
+          const POLL_MS = 2000;
+          const MAX_POLLS = 150; // 5 minutes max
+          let polls = 0;
 
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
+          while (polls < MAX_POLLS) {
+            await new Promise((r) => setTimeout(r, POLL_MS));
+            polls++;
 
-            buffer += decoder.decode(value, { stream: true });
+            try {
+              const statusRes = await fetch(`/api/jobs/${jobId}`);
+              if (!statusRes.ok) continue;
 
-            // Parse SSE events from buffer
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || ""; // Keep incomplete line in buffer
+              const job = await statusRes.json();
 
-            for (const line of lines) {
-              if (!line.startsWith("data: ")) continue;
-              const jsonStr = line.substring(6).trim();
-              if (!jsonStr) continue;
-
-              try {
-                const event = JSON.parse(jsonStr);
-                const { progress } = get();
-
-                switch (event.type) {
-                  case "ai_queries": {
-                    const newSteps = [...progress.steps];
-                    const qIdx = newSteps.findIndex((s) => s.id === "queries");
-                    if (qIdx >= 0) {
-                      newSteps[qIdx] = {
-                        ...newSteps[qIdx],
-                        status: "done",
-                        label: "Generated " + (event.queries?.length || 0) + " smart searches",
-                        detail: "AI crafted targeted queries",
-                      };
-                    }
-                    set({ progress: { ...progress, steps: newSteps, phase: "connecting" } });
-                    break;
-                  }
-
-                  case "connect": {
-                    const newSteps = [...progress.steps];
-                    // Mark queries step done if not already
-                    const qsIdx = newSteps.findIndex((s) => s.id === "queries");
-                    if (qsIdx >= 0 && newSteps[qsIdx].status === "pending") {
-                      newSteps[qsIdx] = { ...newSteps[qsIdx], status: "active", detail: "Claude is thinking..." };
-                    }
-                    const idx = newSteps.findIndex((s) => s.id === "connect");
-                    if (idx >= 0) {
-                      newSteps[idx] = {
-                        ...newSteps[idx],
-                        status: event.status === "connected" ? "done" : event.status === "failed" ? "failed" : "active",
-                        detail: event.status === "connected" ? "Obscura connected via CDP" : event.status === "failed" ? "Browser not available" : "Connecting...",
-                      };
-                    }
-                    set({ progress: { ...progress, steps: newSteps, phase: "connecting" } });
-                    break;
-                  }
-
-                  case "search": {
-                    const newSteps = [...progress.steps];
-                    const searchIdx = newSteps.findIndex((s) => s.id === "search");
-                    if (searchIdx >= 0) {
-                      newSteps[searchIdx] = {
-                        ...newSteps[searchIdx],
-                        status: "active",
-                        label: "Researching your skills (" + (event.status === "done" ? (progress.searchesDone + 1) : progress.searchesDone) + "/" + event.total + ")",
-                        detail: "Running parallel searches...",
-                      };
-                    }
-                    set({
-                      progress: {
-                        ...progress,
-                        steps: newSteps,
-                        searchesDone: event.status === "done" ? progress.searchesDone + 1 : progress.searchesDone,
-                        searchesTotal: event.total,
-                        currentQuery: event.query || "",
-                        phase: "searching",
-                      },
-                    });
-                    break;
-                  }
-
-                  case "research_done": {
-                    const newSteps = [...progress.steps];
-                    const sIdx = newSteps.findIndex((s) => s.id === "search");
-                    if (sIdx >= 0) {
-                      newSteps[sIdx] = {
-                        ...newSteps[sIdx],
-                        status: "done",
-                        label: "Research complete (" + event.totalSearches + " searches)",
-                        detail: event.totalChars + " chars from " + event.sections + " sources",
-                      };
-                    }
-                    set({ progress: { ...progress, steps: newSteps, phase: "analyzing" } });
-                    break;
-                  }
-
-                  case "ai_start": {
-                    const newSteps = [...progress.steps];
-                    const aiIdx = newSteps.findIndex((s) => s.id === "analyze");
-                    if (aiIdx >= 0) {
-                      newSteps[aiIdx] = { ...newSteps[aiIdx], status: "active", detail: "Claude is thinking..." };
-                    }
-                    set({ progress: { ...progress, steps: newSteps, phase: "analyzing" } });
-                    break;
-                  }
-
-                  case "ai_done": {
-                    const newSteps = [...progress.steps];
-                    const aiIdx = newSteps.findIndex((s) => s.id === "analyze");
-                    const repIdx = newSteps.findIndex((s) => s.id === "report");
-                    if (aiIdx >= 0) {
-                      newSteps[aiIdx] = { ...newSteps[aiIdx], status: "done", detail: "Risk: " + event.risk + "%" };
-                    }
-                    if (repIdx >= 0) {
-                      newSteps[repIdx] = { ...newSteps[repIdx], status: "active", detail: "Saving results..." };
-                    }
-                    set({ progress: { ...progress, steps: newSteps, phase: "done" } });
-                    break;
-                  }
-
-                  case "cached": {
-                    // Skip — result coming next
-                    break;
-                  }
-
-                  case "result": {
-                    const result = event.data as AnalysisResult;
-                    const newSteps = progress.steps.map((s) => ({ ...s, status: "done" as const }));
-                    set({
-                      result,
-                      step: 3,
-                      progress: { ...progress, steps: newSteps, phase: "done" },
-                    });
-                    break;
-                  }
-
-                  case "error": {
-                    throw new Error(event.data || event.message || "Analysis failed");
-                  }
-                }
-              } catch (parseErr) {
-                // If it's a thrown error from the switch, rethrow
-                if (parseErr instanceof Error && parseErr.message !== "Unexpected end of JSON input") {
-                  throw parseErr;
-                }
+              // Update progress from job document
+              if (job.progress) {
+                set({
+                  progress: {
+                    steps: job.progress.steps || [],
+                    searchesDone: job.progress.searchesDone || 0,
+                    searchesTotal: job.progress.searchesTotal || 0,
+                    currentQuery: job.progress.currentQuery || "",
+                    phase: job.progress.phase || "pending",
+                    startedAt: get().progress.startedAt,
+                  },
+                });
               }
+
+              if (job.status === "completed" && job.result) {
+                const result = job.result as AnalysisResult;
+                const doneSteps = (job.progress?.steps || []).map((s: any) => ({ ...s, status: "done" }));
+                set({
+                  result,
+                  step: 3,
+                  progress: {
+                    ...get().progress,
+                    steps: doneSteps,
+                    phase: "done",
+                  },
+                });
+                break;
+              }
+
+              if (job.status === "failed") {
+                throw new Error(job.error || "Analysis failed");
+              }
+            } catch (pollErr) {
+              if (pollErr instanceof Error && pollErr.message !== "Analysis failed") {
+                // Network error, keep polling
+                continue;
+              }
+              throw pollErr;
             }
+          }
+
+          if (polls >= MAX_POLLS) {
+            throw new Error("Analysis timed out. Please try again.");
           }
         } catch (error) {
           set({ error: error instanceof Error ? error.message : "Analysis failed" });
