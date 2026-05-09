@@ -38,6 +38,7 @@ jobs:
         env:
           VITE_API_URL: https://api.skills.aayushchouhan.in
           VITE_ADMIN_KEY: ${{ secrets.ADMIN_SECRET }}
+          VITE_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
 
       - name: Configure AWS
         uses: aws-actions/configure-aws-credentials@v4
