@@ -192,7 +192,7 @@ export const useAnalyzerStore = create<AnalyzerState>()(
 
           if (response.status === 429) {
             const err = await response.json();
-            set({ status: "idle", rateLimited: err.error === "RATE_LIMIT_DAILY" });
+            set({ isLoading: false, rateLimited: err.error === "RATE_LIMIT_DAILY" });
             return;
           }
 

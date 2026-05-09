@@ -2,7 +2,7 @@ import { Router } from "express";
 import { connectDB } from "../lib/mongodb.js";
 import { User } from "../models/User.js";
 import { AnalysisResult } from "../models/AnalysisResult.js";
-import { CloudWatchLogs } from "@aws-sdk/client-cloudwatch-logs";
+import { CloudWatchLogs, type OutputLogEvent } from "@aws-sdk/client-cloudwatch-logs";
 import { config } from "../lib/config.js";
 
 const router = Router();
@@ -139,7 +139,7 @@ router.get("/logs", async (req, res) => {
       limit,
     });
 
-    const events = (logsResp.events || []).map((e) => ({
+    const events = (logsResp.events || []).map((e: OutputLogEvent) => ({
       timestamp: e.timestamp,
       message: e.message?.replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").trim(),
     }));

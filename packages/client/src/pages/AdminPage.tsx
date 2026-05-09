@@ -76,7 +76,7 @@ export default function AdminPage() {
   const [logsLoading, setLogsLoading] = useState(false);
   const [logsLive, setLogsLive] = useState(false);
   const logsRef = useRef<HTMLDivElement>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval>>();
+  const pollRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
   useEffect(() => {
     if (!user || !user.isAdmin || !user.hasPassword) { navigate("/"); return; }
