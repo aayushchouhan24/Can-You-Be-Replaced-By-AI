@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Bot, User, LogOut, Settings, ChevronDown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAnalyzerStore } from "@/store/useAnalyzerStore";
+import { clearAuthSession } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { ProfileModal } from "./profile-modal";
 
@@ -14,9 +15,12 @@ export function Header() {
   const [showDropdown, setShowDropdown] = useState(false);
 
   const handleLogout = () => {
-    setUser(null);
-    reset();
-    setShowDropdown(false);
+    (async () => {
+      await clearAuthSession();
+      setUser(null);
+      reset();
+      setShowDropdown(false);
+    })();
   };
 
   return (

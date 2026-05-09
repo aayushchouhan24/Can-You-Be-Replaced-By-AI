@@ -34,7 +34,43 @@ export interface QueryDef {
   query: string;
 }
 
-export async function disconnectBrowser(): Promise<void> {}
+let browserPromise: Promise<Browser> | null = null;
+let browserInstance: Browser | null = null;
+
+async function getBrowser(): Promise<Browser> {
+  if (browserInstance && browserInstance.isConnected()) {
+    return browserInstance;
+  }
+
+  if (!browserPromise) {
+    browserPromise = chromium.connectOverCDP({
+      endpointURL: `ws://${SERVER_IP}/devtools/browser`,
+      headers: { "x-api-key": API_KEY },
+    }).then((browser) => {
+      browserInstance = browser;
+      browser.once("disconnected", () => {
+        browserInstance = null;
+        browserPromise = null;
+      });
+      return browser;
+    });
+  }
+
+  browserInstance = await browserPromise;
+  return browserInstance;
+}
+
+export async function disconnectBrowser(): Promise<void> {
+  if (!browserInstance) return;
+  try {
+    await browserInstance.close();
+  } catch {
+    // ignore
+  } finally {
+    browserInstance = null;
+    browserPromise = null;
+  }
+}
 
 // ═══════════════════════════════════════════════════════════════
 //  CONNECT
@@ -145,10 +181,7 @@ export async function deepResearch(
   console.log(`[Research] 🚀 ${total} searches + article deep-dives...`);
   onProgress?.({ type: "connect", status: "starting" });
 
-  const browser = await chromium.connectOverCDP({
-    endpointURL: `ws://${SERVER_IP}/devtools/browser`,
-    headers: { "x-api-key": API_KEY },
-  });
+  const browser = await getBrowser();
   console.log("[Browser] ✓ Connected");
 
   const ctx = await browser.newContext({
@@ -230,7 +263,12 @@ export async function deepResearch(
     }
   }
 
-  try { await browser.close(); } catch {}
+  try {
+    await page.close();
+  } catch {}
+  try {
+    await ctx.close();
+  } catch {}
 
   // ── Assemble: search snippets (brief) + article content (detailed) ──
   const sections: string[] = [];

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAnalyzerStore } from "@/store/useAnalyzerStore";
+import { apiFetch } from "@/lib/api";
 import { toast } from "sonner";
 
 interface ProfileModalProps {
@@ -45,10 +46,9 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     setIsUploading(true);
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("userId", user.id);
 
     try {
-      const res = await fetch("/api/user/upload-pic", {
+      const res = await apiFetch("/api/user/upload-pic", {
         method: "POST",
         body: formData,
       });
@@ -84,10 +84,10 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     setIsSaving(true);
 
     try {
-      const body: Record<string, string> = { userId: user.id, name };
+      const body: Record<string, string> = { name };
       if (newPassword) body.password = newPassword;
 
-      const res = await fetch("/api/user/update", {
+      const res = await apiFetch("/api/user/update", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),

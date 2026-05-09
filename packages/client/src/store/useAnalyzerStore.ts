@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Context, AnalysisResult } from "@/types";
+import { apiFetch } from "@/lib/api";
 
 // ─── Pipeline Progress Types ───
 export interface PipelineStep {
@@ -171,15 +172,13 @@ export const useAnalyzerStore = create<AnalyzerState>()(
         });
 
         try {
-          const { user } = get();
-          const response = await fetch("/api/analyze", {
+          const response = await apiFetch("/api/analyze", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               skills,
               proficiency: profPercent,
               context: apiContext,
-              userId: user?.id,
             }),
           });
 
@@ -224,6 +223,20 @@ export const useAnalyzerStore = create<AnalyzerState>()(
                         status: "done",
                         label: "Generated " + (event.queries?.length || 0) + " smart searches",
                         detail: "AI crafted targeted queries",
+                      };
+                    }
+                    set({ progress: { ...progress, steps: newSteps, phase: "connecting" } });
+                    break;
+                  }
+
+                  case "queued": {
+                    const newSteps = [...progress.steps];
+                    const connectIdx = newSteps.findIndex((s) => s.id === "connect");
+                    if (connectIdx >= 0) {
+                      newSteps[connectIdx] = {
+                        ...newSteps[connectIdx],
+                        status: "active",
+                        detail: "Queued on Redis for worker pickup",
                       };
                     }
                     set({ progress: { ...progress, steps: newSteps, phase: "connecting" } });

@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+packages/**/dist
+.git
+.gitignore
+.github
+.vscode
+coverage
+.env
+.env.*
+*.log

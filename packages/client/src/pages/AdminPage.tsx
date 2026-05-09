@@ -5,6 +5,7 @@ import { useAnalyzerStore } from "@/store/useAnalyzerStore";
 import { useNavigate } from "react-router-dom";
 import { Users, BarChart3, TrendingUp, Search, ShieldAlert, ChevronRight, ArrowUpRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/api";
 
 interface Stats {
   totalUsers: number;
@@ -33,7 +34,7 @@ export default function AdminPage() {
     }
     const fetchStats = async () => {
       try {
-        const res = await fetch("/api/admin/stats");
+        const res = await apiFetch("/api/admin/stats");
         const data = await res.json();
         setStats(data);
       } catch (err) { console.error(err); }

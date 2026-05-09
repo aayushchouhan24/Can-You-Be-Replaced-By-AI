@@ -4,10 +4,12 @@ export interface IAnalysisResult extends Document {
   skills: string[];
   proficiency: Record<string, number>;
   context: {
-    workType: "solo" | "team" | "manager";
+    workType: "not-working" | "solo" | "team" | "manager";
+    enrollment: "none" | "student" | "bootcamp" | "self-learning";
     clientInteraction: number;
     creativityLevel: number;
-    yearsExperience: number;
+    skillYears: number;
+    about: string;
   };
   risk: number;
   time: number;
@@ -38,10 +40,12 @@ const AnalysisResultSchema = new Schema<IAnalysisResult>(
     skills: { type: [String], required: true },
     proficiency: { type: Schema.Types.Mixed, required: true },
     context: {
-      workType: { type: String, enum: ["solo", "team", "manager"], required: true },
+      workType: { type: String, enum: ["not-working", "solo", "team", "manager"], required: true },
+      enrollment: { type: String, enum: ["none", "student", "bootcamp", "self-learning"], required: true },
       clientInteraction: { type: Number, required: true },
       creativityLevel: { type: Number, required: true },
-      yearsExperience: { type: Number, required: true },
+      skillYears: { type: Number, required: true },
+      about: { type: String, required: true },
     },
     risk: { type: Number, required: true },
     time: { type: Number, required: true },

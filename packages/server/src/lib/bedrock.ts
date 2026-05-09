@@ -17,10 +17,12 @@ const MODEL_ID = config.bedrock.modelId;
 
 const bedrock = new BedrockRuntimeClient({
   region: config.aws.region,
-  credentials: {
-    accessKeyId: config.aws.accessKeyId,
-    secretAccessKey: config.aws.secretAccessKey,
-  },
+  credentials: config.aws.accessKeyId && config.aws.secretAccessKey
+    ? {
+        accessKeyId: config.aws.accessKeyId,
+        secretAccessKey: config.aws.secretAccessKey,
+      }
+    : undefined,
 });
 
 export interface ScoringResult {
@@ -61,10 +63,15 @@ async function callClaude(system: string, prompt: string, maxTokens = 4096): Pro
       inferenceConfig: { maxTokens, temperature: 0.7 },
     });
     const response = await bedrock.send(command);
-    return (response.output?.message?.content?.[0] as { text?: string })?.text ?? null;
+    const text = (response.output?.message?.content?.[0] as { text?: string })?.text ?? null;
+    if (!text) {
+      console.error("[Bedrock] No text in response:", JSON.stringify(response.output?.message?.content?.[0], null, 2));
+    }
+    return text;
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error("[Bedrock] Call failed:", msg);
+    console.error("[Bedrock] Full error:", error);
     if (msg.includes("looping")) throw error;
     return null;
   }
@@ -291,6 +298,7 @@ JSON only:`;
       if (s !== -1 && e !== -1) jsonStr = text.substring(s, e + 1);
     }
 
+    console.log("[Bedrock] Parsing JSON, length:", jsonStr.length, "first 200 chars:", jsonStr.substring(0, 200));
     const parsed = JSON.parse(jsonStr);
 
     const risk = Math.max(10, Math.min(95, Math.round(parsed.risk ?? 50)));

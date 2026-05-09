@@ -1,12 +1,13 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
+import { authMiddleware, adminMiddleware } from "../middleware/auth.js";
 import { connectDB } from "../lib/mongodb.js";
 import { User } from "../models/User.js";
 import { AnalysisResult } from "../models/AnalysisResult.js";
 
 const router = Router();
 
-// GET /api/admin/stats
-router.get("/stats", async (_req, res) => {
+// GET /api/admin/stats (requires auth + admin claim)
+router.get("/stats", authMiddleware, adminMiddleware, async (_req: Request, res: Response) => {
   try {
     await connectDB();
 

@@ -4,10 +4,12 @@ import LandingPage from "./pages/LandingPage";
 import AnalyzePage from "./pages/AnalyzePage";
 import AdminPage from "./pages/AdminPage";
 import SharedResultPage from "./pages/SharedResultPage";
+import { AuthBootstrap } from "./components/auth-bootstrap";
 
 export default function App() {
   return (
     <BrowserRouter>
+      <AuthBootstrap />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/analyze" element={<AnalyzePage />} />

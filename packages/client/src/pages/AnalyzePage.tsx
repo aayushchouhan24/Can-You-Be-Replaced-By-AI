@@ -15,6 +15,7 @@ import { RegistrationModal } from "@/components/registration-modal";
 import { AnalyzingScreen } from "@/components/analyzing-screen";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api";
 import {
   ArrowLeft, ArrowRight, Loader2, Share2, RotateCcw,
 } from "lucide-react";
@@ -79,7 +80,7 @@ export default function AnalyzePage() {
     if (user && !result) {
       const fetchLatest = async () => {
         try {
-          const res = await fetch(`/api/user/latest-result?userId=${user.id}`);
+          const res = await apiFetch(`/api/user/latest-result`);
           const data = await res.json();
           if (data.latestResult) {
             loadResult(data.latestResult);

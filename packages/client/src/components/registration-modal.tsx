@@ -6,6 +6,7 @@ import { X, Sparkles, Loader2, Mail, Phone, User as UserIcon, Lock, ArrowLeft } 
 import { Button } from "@/components/ui/button";
 import { useAnalyzerStore } from "@/store/useAnalyzerStore";
 import { toast } from "sonner";
+import { setToken } from "@/lib/auth";
 
 interface RegistrationModalProps {
   isOpen: boolean;
@@ -40,6 +41,7 @@ export function RegistrationModal({ isOpen, onClose, onSuccess }: RegistrationMo
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(formData),
       });
 
@@ -54,7 +56,7 @@ export function RegistrationModal({ isOpen, onClose, onSuccess }: RegistrationMo
       }
 
       const loadResult = useAnalyzerStore.getState().loadResult;
-      
+      if (data.token) setToken(data.token);
       setUser(data.user);
       
       if (data.latestResult) {
@@ -86,6 +88,7 @@ export function RegistrationModal({ isOpen, onClose, onSuccess }: RegistrationMo
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ email: pendingUser?.email || formData.email, password }),
       });
 
@@ -93,9 +96,8 @@ export function RegistrationModal({ isOpen, onClose, onSuccess }: RegistrationMo
       if (!response.ok) throw new Error(data.error || "Login failed");
 
       const loadResult = useAnalyzerStore.getState().loadResult;
-      
+      if (data.token) setToken(data.token);
       setUser(data.user);
-      
       if (data.latestResult) {
         loadResult(data.latestResult);
         toast.success(`Welcome back, ${data.user.name}! 🔐`);
