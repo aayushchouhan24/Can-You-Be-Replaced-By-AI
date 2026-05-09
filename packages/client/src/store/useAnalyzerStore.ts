@@ -47,6 +47,10 @@ interface AnalyzerState {
   allSkillsRated: () => boolean;
   clearSkills: () => void;
 
+  // ─── Rate Limit State ───
+  rateLimited: boolean;
+  dismissRateLimit: () => void;
+
   // ─── User State ───
   user: { id: string; name: string; email: string; isAdmin: boolean; profilePic?: string; hasPassword?: boolean } | null;
   setUser: (user: { id: string; name: string; email: string; isAdmin: boolean; profilePic?: string; hasPassword?: boolean } | null) => void;
@@ -90,6 +94,8 @@ export const useAnalyzerStore = create<AnalyzerState>()(
       setUser: (user) => set({ user }),
       isAuthModalOpen: false,
       setAuthModalOpen: (isOpen) => set({ isAuthModalOpen: isOpen }),
+      rateLimited: false,
+      dismissRateLimit: () => set({ rateLimited: false }),
 
       addSkill: (skill: string) => {
         const { skills, proficiency } = get();
@@ -183,6 +189,12 @@ export const useAnalyzerStore = create<AnalyzerState>()(
               userId: user?.id,
             }),
           });
+
+          if (response.status === 429) {
+            const err = await response.json();
+            set({ status: "idle", rateLimited: err.error === "RATE_LIMIT_DAILY" });
+            return;
+          }
 
           if (!response.ok) {
             const err = await response.json();

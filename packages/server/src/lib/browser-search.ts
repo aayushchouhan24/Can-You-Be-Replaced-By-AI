@@ -133,8 +133,8 @@ async function searchSearx(page: Page, query: string): Promise<SearchResult> {
 
 async function readArticle(page: Page, url: string): Promise<string> {
   try {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
-    await page.waitForTimeout(800);
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 8000 });
+    await page.waitForTimeout(300);
 
     const text = await page.evaluate(() => {
       if (!document.body) return "";
@@ -236,7 +236,7 @@ export async function readSpecificArticles(
   // Filter out null/undefined/non-string URLs that AI might have returned
   const validUrls = urls.filter(u => typeof u === "string" && u.startsWith("http"));
   const articles: { url: string; text: string }[] = [];
-  const TARGET_ARTICLES = Math.min(8, validUrls.length);
+  const TARGET_ARTICLES = Math.min(5, validUrls.length);
 
   // Process articles in parallel batches to speed up execution
   let currentIdx = 0;

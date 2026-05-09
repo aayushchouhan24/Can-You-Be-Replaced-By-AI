@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
+import rateLimit from "express-rate-limit";
 
 import authRoutes from "./routes/auth.js";
 import analyzeRoutes from "./routes/analyze.js";
@@ -10,6 +11,7 @@ import adminRoutes from "./routes/admin.js";
 import resultsRoutes from "./routes/results.js";
 import userRoutes from "./routes/user.js";
 import jobsRoutes from "./routes/jobs.js";
+import { config } from "./lib/config.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,7 +27,6 @@ const allowedOrigins = [
 ];
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests with no origin (server-to-server, curl, etc.)
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
@@ -35,6 +36,34 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json({ limit: "10mb" }));
+
+// ── Rate Limiting (prod only) ──
+if (config.isProd) {
+  // General API: 60 req/min per IP
+  const generalLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many requests. Please slow down." },
+  });
+
+  // Analyze: 3 per day per IP
+  const analyzeLimiter = rateLimit({
+    windowMs: 24 * 60 * 60 * 1000, // 24 hours
+    max: 3,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.ip || "unknown",
+    message: {
+      error: "RATE_LIMIT_DAILY",
+      message: "You've used all 3 free analyses for today. Come back tomorrow!",
+    },
+  });
+
+  app.use("/api", generalLimiter);
+  app.use("/api/analyze", analyzeLimiter);
+}
 
 // ── API Routes ──
 app.use("/api/auth", authRoutes);
@@ -60,7 +89,7 @@ if (process.env.NODE_ENV === "production") {
 
 // ── Start ──
 app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
+  console.log(`Server running on http://localhost:${PORT}`);
 });
 
 export default app;

@@ -16,8 +16,9 @@ import { RegistrationModal } from "@/components/registration-modal";
 import { AnalyzingScreen } from "@/components/analyzing-screen";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { AnimatePresence, motion as m } from "framer-motion";
 import {
-  ArrowLeft, ArrowRight, Loader2, Share2, RotateCcw,
+  ArrowLeft, ArrowRight, Loader2, Share2, RotateCcw, Clock, X,
 } from "lucide-react";
 
 const RiskCharts = lazy(() =>
@@ -56,7 +57,8 @@ function StepIndicator({ current }: { current: number }) {
 
 export default function AnalyzePage() {
   const { 
-    step, setStep, skills, isLoading, error, result, analyze, reset, allSkillsRated, user, isAuthModalOpen, setAuthModalOpen 
+    step, setStep, skills, isLoading, error, result, analyze, reset, allSkillsRated, user, isAuthModalOpen, setAuthModalOpen,
+    rateLimited, dismissRateLimit
   } = useAnalyzerStore();
   const [validationError, setValidationError] = useState("");
   const [showValidation, setShowValidation] = useState(false);
@@ -291,6 +293,53 @@ export default function AnalyzePage() {
           </motion.div>
         </div>
       )}
+
+      {/* Rate Limit Modal */}
+      <AnimatePresence>
+        {rateLimited && (
+          <m.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            onClick={dismissRateLimit}
+          >
+            <m.div
+              initial={{ scale: 0.85, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.85, opacity: 0 }}
+              transition={{ type: "spring", damping: 20 }}
+              onClick={e => e.stopPropagation()}
+              className="bg-white rounded-3xl p-8 max-w-sm w-full shadow-2xl text-center relative"
+            >
+              <button
+                onClick={dismissRateLimit}
+                className="absolute top-4 right-4 p-1.5 rounded-xl hover:bg-slate-100 transition-colors"
+              >
+                <X className="w-4 h-4 text-slate-400" />
+              </button>
+              <div className="text-5xl mb-4">⏳</div>
+              <h2 className="text-xl font-black text-[var(--foreground)] mb-2" style={{ fontFamily: "var(--font-outfit)" }}>
+                Daily Limit Reached
+              </h2>
+              <p className="text-sm text-[var(--muted-foreground)] font-medium mb-6">
+                You've used all <strong>3 free analyses</strong> for today.<br />
+                Come back tomorrow for more!
+              </p>
+              <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-400 bg-slate-50 rounded-2xl px-4 py-3 mb-6">
+                <Clock className="w-4 h-4" />
+                Resets at midnight (your local time)
+              </div>
+              <Button
+                onClick={dismissRateLimit}
+                className="w-full rounded-2xl font-black"
+              >
+                Got it!
+              </Button>
+            </m.div>
+          </m.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

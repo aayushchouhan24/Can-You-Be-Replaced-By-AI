@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import { addAnalysisJob } from "../lib/queue.js";
+import { AnalysisResult } from "../models/AnalysisResult.js";
+import { connectDB } from "../lib/mongodb.js";
+import { config } from "../lib/config.js";
 
 const router = Router();
 
@@ -50,6 +53,26 @@ router.post("/", async (req, res) => {
     const input = parseResult.data;
     input.context.about = sanitizeAbout(input.context.about);
 
+    // ── Per-account daily limit (prod only, 3/day) ──
+    if (config.isProd && input.userId) {
+      await connectDB();
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+
+      const todayCount = await AnalysisResult.countDocuments({
+        userId: input.userId,
+        createdAt: { $gte: startOfDay },
+      });
+
+      if (todayCount >= 3) {
+        res.status(429).json({
+          error: "RATE_LIMIT_DAILY",
+          message: "You've used all 3 free analyses for today. Come back tomorrow!",
+        });
+        return;
+      }
+    }
+
     console.log("[Analyze] Queuing job for: " + input.skills.length + " skills");
 
     const jobId = await addAnalysisJob({
@@ -59,7 +82,7 @@ router.post("/", async (req, res) => {
       userId: input.userId,
     });
 
-    console.log("[Analyze] ✓ Job queued: " + jobId);
+    console.log("[Analyze] Job queued: " + jobId);
     res.json({ jobId });
   } catch (error) {
     console.error("[Analyze] Fatal:", error);
