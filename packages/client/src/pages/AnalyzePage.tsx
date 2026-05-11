@@ -11,6 +11,7 @@ import { ResultCard } from "@/components/result-card";
 import { ExplanationSection } from "@/components/explanation-section";
 import { ActionSection } from "@/components/action-section";
 import { NewsSection } from "@/components/news-section";
+import { ProfileInsights } from "@/components/profile-insights";
 import { useAnalyzerStore } from "@/store/useAnalyzerStore";
 import { RegistrationModal } from "@/components/registration-modal";
 import { AnalyzingScreen } from "@/components/analyzing-screen";
@@ -272,6 +273,9 @@ export default function AnalyzePage() {
             </div>
 
             <ResultCard result={result} />
+
+            {/* Profile Credibility & Evidence Quality */}
+            <ProfileInsights result={result} />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               <ExplanationSection result={result} />

@@ -6,6 +6,27 @@ import { CloudWatchLogs, type OutputLogEvent } from "@aws-sdk/client-cloudwatch-
 import { config } from "../lib/config.js";
 import { adminOnly } from "../middleware/auth.js";
 
+// ── In-memory ring buffer for dev logs (max 300 entries) ────────
+const LOG_BUFFER_MAX = 300;
+const logBuffer: { timestamp: number; message: string }[] = [];
+
+function pushLog(message: string) {
+  logBuffer.push({ timestamp: Date.now(), message });
+  if (logBuffer.length > LOG_BUFFER_MAX) logBuffer.shift();
+}
+
+// Patch console methods ONCE on module load
+["log", "warn", "error", "info", "debug"].forEach((method) => {
+  const orig = (console as any)[method].bind(console);
+  (console as any)[method] = (...args: unknown[]) => {
+    orig(...args);
+    const msg = args
+      .map((a) => (typeof a === "string" ? a : JSON.stringify(a)))
+      .join(" ");
+    pushLog(msg);
+  };
+});
+
 const router = Router();
 router.use(adminOnly); // All admin routes require X-Admin-Key
 
@@ -93,20 +114,20 @@ router.get("/users", async (_req, res) => {
   }
 });
 
-// ── Live logs from CloudWatch ────────────────────────────────────
+// ── Live logs from CloudWatch (prod) / ring buffer (dev) ────────
 router.get("/logs", async (req, res) => {
   try {
     const isProd = process.env.NODE_ENV === "production";
+    const limit = Math.min(parseInt(req.query.limit as string) || 300, 500);
     const logGroupName = (req.query.group as string) || "/ecs/cybrba-api";
-    const limit = Math.min(parseInt(req.query.limit as string) || 100, 500);
 
     if (!isProd) {
-      // In dev, stream from in-process console capture
-      res.json({
-        events: [
-          { timestamp: Date.now(), message: "[Dev Mode] Live logs only available in production (CloudWatch)" },
-        ],
-      });
+      // In dev: serve the in-memory ring buffer
+      const since = req.query.since ? parseInt(req.query.since as string) : 0;
+      const events = since
+        ? logBuffer.filter((e) => e.timestamp > since).slice(-limit)
+        : logBuffer.slice(-limit);
+      res.json({ events, source: "dev-buffer", total: logBuffer.length });
       return;
     }
 
@@ -153,4 +174,219 @@ router.get("/logs", async (req, res) => {
   }
 });
 
+// ── AI Model Registry — CRUD ─────────────────────────────────────
+import {
+  getAllModels, getAllRankings, addModel, removeModel, toggleModel, reorderModels, getEnabledModels, clearAllModels, editModel
+} from "../lib/model-registry.js";
+
+// GET /api/admin/models — full list (all, not just enabled) for admin UI
+router.get("/models", async (_req, res) => {
+  try {
+    const models = await getAllModels();
+    res.json({ models });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+// GET /api/admin/rankings — get ordered model lists per type
+router.get("/rankings", async (_req, res) => {
+  try {
+    const rankings = await getAllRankings();
+    res.json({ rankings });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+// POST /api/admin/models — add a new model
+router.post("/models", async (req, res) => {
+  try {
+    const { modelId, label, type, types } = req.body as { modelId?: string; label?: string; type?: any; types?: any };
+    if (!modelId?.trim()) { res.status(400).json({ error: "modelId is required" }); return; }
+    
+    // Support both 'type' (legacy) and 'types' (new)
+    const raw = types ?? type;
+    let typeArray = ["reasoning"];
+    if (Array.isArray(raw)) typeArray = raw;
+    else if (typeof raw === "string") typeArray = [raw];
+    
+    await addModel(modelId.trim(), label, typeArray as any);
+    res.json({ ok: true });
+  } catch (e: any) {
+    const msg = e.code === 11000 ? "Model ID already exists" : (e as Error).message;
+    res.status(400).json({ error: msg });
+  }
+});
+
+// PUT /api/admin/models/reorder — MUST be before /:modelId to avoid Express matching 'reorder' as a modelId
+router.put("/models/reorder", async (req, res) => {
+  try {
+    const { orderedIds, type } = req.body as { orderedIds: string[], type: string };
+    if (!Array.isArray(orderedIds)) { res.status(400).json({ error: "orderedIds must be array" }); return; }
+    if (!type) { res.status(400).json({ error: "type is required" }); return; }
+    console.log(`[Admin] Reorder ${type}: [${orderedIds.map(id => id.substring(0, 30)).join(', ')}]`);
+    await reorderModels(type, orderedIds);
+    console.log(`[Admin] ✓ Reorder ${type} saved`);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+// PUT /api/admin/models/:modelId — edit a model (MUST be after /reorder)
+router.put("/models/:modelId", async (req, res) => {
+  try {
+    const { label, type, types } = req.body as { label: string, type?: string[], types?: string[] };
+    // Support both 'type' (legacy) and 'types' (new)
+    const finalTypes = (types ?? type ?? []) as any;
+    await editModel(decodeURIComponent(req.params.modelId), label, finalTypes);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+// DELETE /api/admin/models — remove ALL
+router.delete("/models", async (_req, res) => {
+  try {
+    await clearAllModels();
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+// DELETE /api/admin/models/:modelId — remove
+router.delete("/models/:modelId", async (req, res) => {
+  try {
+    await removeModel(decodeURIComponent(req.params.modelId));
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+// PATCH /api/admin/models/:modelId — enable/disable
+router.patch("/models/:modelId", async (req, res) => {
+  try {
+    const { enabled } = req.body as { enabled: boolean };
+    await toggleModel(decodeURIComponent(req.params.modelId), enabled);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+
+router.post("/models/ping", async (req, res) => {
+  try {
+    const { modelId } = req.body as { modelId?: string };
+    if (!modelId?.trim()) { res.status(400).json({ error: "modelId is required" }); return; }
+
+    const { BedrockRuntimeClient, ConverseCommand, InvokeModelCommand } = await import("@aws-sdk/client-bedrock-runtime");
+    const { BedrockModel } = await import("../models/BedrockModel.js");
+    
+    const client = new BedrockRuntimeClient({
+      region: config.aws.region,
+      credentials: { accessKeyId: config.aws.accessKeyId, secretAccessKey: config.aws.secretAccessKey },
+    });
+
+    const start = Date.now();
+    
+    // Check registry for role
+    await connectDB();
+    const doc: any = await BedrockModel.findOne({ modelId: modelId.trim() }).lean();
+    const types: string[] = doc?.type || ["reasoning"];
+
+    try {
+      if (types.includes("embedding")) {
+        // Basic ping payload for embedding models
+        const body = modelId.includes("cohere") 
+          ? { texts: ["ping"], input_type: "search_document" } 
+          : { inputText: "ping" };
+          
+        await client.send(new InvokeModelCommand({
+          modelId: modelId.trim(),
+          contentType: "application/json",
+          accept: "application/json",
+          body: JSON.stringify(body)
+        }));
+      } else {
+        // Reasoning ping
+        await client.send(new ConverseCommand({
+          modelId: modelId.trim(),
+          messages: [{ role: "user", content: [{ text: "ping" }] }],
+          inferenceConfig: { maxTokens: 10 },
+        }));
+      }
+      res.json({ ok: true, latencyMs: Date.now() - start });
+    } catch (apiError: any) {
+      const msg = apiError.message || "";
+      // If we get a validation exception about unsupported converse or wrong payload format, 
+      // the Bedrock API successfully resolved the model, meaning it's a valid ID.
+      if (apiError.name === "ValidationException" && 
+         (msg.includes("not supported") || msg.includes("format") || msg.includes("body"))) {
+        res.json({ ok: true, latencyMs: Date.now() - start, note: "Format mismatched but model resolved" });
+      } else {
+        throw apiError;
+      }
+    }
+  } catch (error) {
+    res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+// ── AI Model Chat (test a specific model) ────────────────────────
+router.post("/models/chat", async (req, res) => {
+  try {
+    const { modelId, system, message } = req.body as {
+      modelId?: string; system?: string; message?: string;
+    };
+    if (!message?.trim()) { res.status(400).json({ error: "message is required" }); return; }
+
+    const { BedrockRuntimeClient, ConverseCommand } = await import("@aws-sdk/client-bedrock-runtime");
+    const client = new BedrockRuntimeClient({
+      region: config.aws.region,
+      credentials: { accessKeyId: config.aws.accessKeyId, secretAccessKey: config.aws.secretAccessKey },
+    });
+
+    const isClaudeModel = (id: string) =>
+      id.toLowerCase().includes("anthropic") || id.toLowerCase().includes("claude");
+
+    // Fall back to first enabled model if none specified
+    const enabledModels = await getEnabledModels();
+    const targetModel = modelId || enabledModels[0] || "";
+    if (!targetModel) { res.status(400).json({ error: "No models available" }); return; }
+
+    const useSystemField = isClaudeModel(targetModel);
+    const systemText = system?.trim() || "You are a helpful AI assistant.";
+    const userText = useSystemField ? message! : `${systemText}\n\n---\n\n${message}`;
+
+    const start = Date.now();
+    const command = new ConverseCommand({
+      modelId: targetModel,
+      ...(useSystemField ? { system: [{ text: systemText }] } : {}),
+      messages: [{ role: "user", content: [{ text: userText }] }],
+      inferenceConfig: { maxTokens: 1024, temperature: 0.7 },
+    });
+
+    const response = await client.send(command);
+    const text = (response.output?.message?.content?.[0] as { text?: string })?.text ?? "";
+
+    res.json({
+      modelId: targetModel,
+      response: text,
+      latencyMs: Date.now() - start,
+      inputTokens: response.usage?.inputTokens ?? null,
+      outputTokens: response.usage?.outputTokens ?? null,
+    });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error("[Admin/Chat] Error:", msg);
+    res.status(500).json({ error: msg });
+  }
+});
+
 export default router;
+

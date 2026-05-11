@@ -73,6 +73,27 @@ export type AnalysisResult = ScoringResult & GeminiResponse & {
   skills: string[];
   proficiency: Record<string, number>;
   context: Context;
+  profileRealism?: {
+    credibilityScore: number;
+    breadthPenalty: number;
+    specializationDepth: number;
+    domainConsistency: number;
+    inflationRisk: number;
+    domainCount: number;
+    primaryDomains: string[];
+    notes: string[];
+  };
+  evidenceQuality?: {
+    strength: number;
+    weaknesses: string[];
+  };
+  contradictions?: {
+    claimA: string;
+    sourceA: string;
+    claimB: string;
+    sourceB: string;
+    topic: string;
+  }[];
 };
 
 // ─── Selected Skill with Proficiency ───

@@ -5,6 +5,7 @@ import { ResultCard } from "@/components/result-card";
 import { ExplanationSection } from "@/components/explanation-section";
 import { ActionSection } from "@/components/action-section";
 import { NewsSection } from "@/components/news-section";
+import { ProfileInsights } from "@/components/profile-insights";
 import { Button } from "@/components/ui/button";
 import { Loader2, ArrowRight, Share2, User as UserIcon } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
@@ -108,6 +109,7 @@ export default function SharedResultPage() {
             )}
 
             <ResultCard result={result} />
+            <ProfileInsights result={result} />
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <ExplanationSection result={result} />
               <NewsSection result={result} />

@@ -16,6 +16,7 @@ import resultsRoutes from "./routes/results.js";
 import userRoutes from "./routes/user.js";
 import jobsRoutes from "./routes/jobs.js";
 import { config } from "./lib/config.js";
+import { seedModelsFromEnv } from "./lib/model-registry.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -114,8 +115,10 @@ if (process.env.NODE_ENV === "production") {
 Sentry.setupExpressErrorHandler(app);
 
 // ── Start ──
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`Server running on http://localhost:${PORT}`);
+  // Seed model registry from env on first boot
+  seedModelsFromEnv().catch(e => console.error("[Seed] Failed:", e));
 });
 
 export default app;

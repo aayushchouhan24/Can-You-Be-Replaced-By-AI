@@ -7,7 +7,7 @@ const envSchema = z.object({
   APP_AWS_ACCESS_KEY_ID: z.string().min(1),
   APP_AWS_SECRET_ACCESS_KEY: z.string().min(1),
   APP_AWS_S3_BUCKET: z.string().min(1),
-  BEDROCK_MODEL_ID: z.string().min(1),
+  BEDROCK_MODEL_ID: z.string().default(""), // comma-separated: "model1,model2,model3"
   OBSCURA_SERVER_IP: z.string().min(1),
   OBSCURA_X_API_KEY: z.string().min(1),
   REDIS_URL: z.string().min(1, "Redis URL is required"),
@@ -34,7 +34,8 @@ export const config = {
     s3Bucket: env.APP_AWS_S3_BUCKET,
   },
   bedrock: {
-    modelId: env.BEDROCK_MODEL_ID,
+    // Ordered list — first model is tried first, then fallback in sequence
+    modelIds: env.BEDROCK_MODEL_ID.split(",").map(id => id.trim()).filter(Boolean),
   },
   obscura: {
     serverIp: env.OBSCURA_SERVER_IP,

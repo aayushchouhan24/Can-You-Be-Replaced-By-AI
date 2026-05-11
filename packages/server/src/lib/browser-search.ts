@@ -1,10 +1,11 @@
 import { chromium } from "playwright";
 import type { Browser, Page } from "playwright";
 import { config } from "./config.js";
+import type { ProgressCallback, ProgressEvent } from "./pipeline/types.js";
 
 const SERVER_IP = config.obscura.serverIp;
 const API_KEY = config.obscura.xApiKey;
-const NAV_TIMEOUT = 15000;
+const NAV_TIMEOUT = 5000;
 
 const SEARCH_INSTANCES = [
   "https://search.bladerunn.in",
@@ -17,17 +18,7 @@ const SEARCH_INSTANCES = [
   "https://search.pi.vps.pw"
 ];
 
-export type ProgressCallback = (event: ProgressEvent) => void;
-
-export type ProgressEvent =
-  | { type: "connect"; status: "starting" | "connected" | "failed" }
-  | { type: "search"; query: string; index: number; total: number; status: "started" | "done" | "failed" | "retrying"; chars?: number }
-  | { type: "article"; url: string; status: "reading" | "done" | "failed"; chars?: number }
-  | { type: "research_done"; totalSearches: number; totalArticles: number; totalChars: number; sections: number }
-  | { type: "ai_start" }
-  | { type: "ai_done"; risk?: number }
-  | { type: "ai_queries"; queries: string[] }
-  | { type: "error"; message: string };
+export type { ProgressCallback, ProgressEvent };
 
 export interface QueryDef {
   label: string;
@@ -133,7 +124,7 @@ async function searchSearx(page: Page, query: string): Promise<SearchResult> {
 
 async function readArticle(page: Page, url: string): Promise<string> {
   try {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 8000 });
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 5000 });
     await page.waitForTimeout(300);
 
     const text = await page.evaluate(() => {

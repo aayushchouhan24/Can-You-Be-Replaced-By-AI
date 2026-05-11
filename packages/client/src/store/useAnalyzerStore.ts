@@ -163,10 +163,10 @@ export const useAnalyzerStore = create<AnalyzerState>()(
           error: null,
           progress: {
             steps: [
-              { id: "queries", label: "AI generating search strategy", status: "pending" },
-              { id: "connect", label: "Connecting to browser", status: "pending" },
-              { id: "search", label: "Researching your skills", status: "pending" },
-              { id: "analyze", label: "AI analyzing your profile", status: "pending" },
+              { id: "queries", label: "AI planning search strategy", status: "pending" },
+              { id: "search", label: "Searching & reading articles", status: "pending" },
+              { id: "evidence", label: "Extracting evidence claims", status: "pending" },
+              { id: "analyze", label: "Computing risk score", status: "pending" },
               { id: "report", label: "Generating report", status: "pending" },
             ],
             searchesDone: 0,

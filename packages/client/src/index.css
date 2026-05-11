@@ -260,3 +260,14 @@ h1, h2, h3, h4, h5, h6 {
   background-image: radial-gradient(circle, #E5DDD0 1px, transparent 1px);
   background-size: 24px 24px;
 }
+
+/* ── Drag and Drop ── */
+.dragging {
+  opacity: 0.5;
+  transform: scale(0.98);
+}
+.drag-over {
+  border-color: var(--fun-blue) !important;
+  background: var(--fun-cream) !important;
+  transform: translateY(2px);
+}

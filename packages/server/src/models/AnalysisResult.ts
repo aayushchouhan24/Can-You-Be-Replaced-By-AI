@@ -30,6 +30,9 @@ export interface IAnalysisResult extends Document {
   reasons: string[];
   actions: string[];
   news?: string[];
+  profileRealism?: Record<string, unknown>;
+  evidenceQuality?: Record<string, unknown>;
+  contradictions?: Record<string, unknown>[];
   shareId: string;
   userId?: string;
   createdAt: Date;
@@ -66,6 +69,9 @@ const AnalysisResultSchema = new Schema<IAnalysisResult>(
     reasons: { type: [String], required: true },
     actions: { type: [String], required: true },
     news: { type: [String], default: [] },
+    profileRealism: { type: Schema.Types.Mixed, default: null },
+    evidenceQuality: { type: Schema.Types.Mixed, default: null },
+    contradictions: { type: Schema.Types.Mixed, default: [] },
     shareId: { type: String, required: true, unique: true, index: true },
     userId: { type: Schema.Types.ObjectId, ref: "User", index: true },
   },
