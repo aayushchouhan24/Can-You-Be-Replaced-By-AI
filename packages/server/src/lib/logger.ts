@@ -54,13 +54,54 @@ export function subscribeSSE(cb: SSECallback): () => void {
   return () => sseSubscribers.delete(cb);
 }
 
-// ── Classify log importance for production filtering ──────────
+// ── Classify log importance ────────────────────────────────────
+// DENY-FIRST: explicitly noisy patterns → debug (never shown in prod or info filter)
+// ALLOW-SECOND: high-signal events → info
+// Errors/warnings always bubble up regardless.
 function classifyLevel(msg: string): LogLevel {
-  const lower = msg.toLowerCase();
-  if (/error|fail|exception|fatal|✗/.test(lower)) return "error";
-  if (/warn|⚠|blacklisted/.test(lower)) return "warn";
-  // Important info events
-  if (/🚀|✅|✓ (mongodb|redis)|job \d+ (active|complete)|starting|queuing|saving|pipeline.*complete|phase.*started|phase.*done|risk:|account|registr/i.test(msg)) return "info";
+  // Always errors
+  if (/✗ all models|✗ pipeline|fatal|exception/i.test(msg)) return "error";
+  if (/\berror\b|\bfailed\b/i.test(msg) && !/cache hit|→ trying|modelregistry|phase.*started|phase.*done/i.test(msg)) return "error";
+
+  // Always warnings
+  if (/⚠|blacklisted|warn|falling back/i.test(msg)) return "warn";
+
+  // ── Explicit debug: high-volume per-call noise ──────────────
+  const debugPatterns = [
+    /\[ModelRegistry\].*→ \[/,          // [ModelRegistry] type: N models → [...]
+    /\[ModelRegistry\].*cache hit/,      // cache hit lines
+    /\[LLM:.*\] → Trying model/,        // → Trying model N/M: ...
+    /\[LLM:.*\] Skipping \d+ blacklist/, // Skipping N blacklisted
+    /\[LLM:.*\] ✓ (Response from|Succeeded on)/, // per-call success (too frequent)
+    /\[Phase [45678]b?\].*embed|dedup|topic group|trust scor|heuristic/i,
+    /\[Phase 5b?\]/,                     // all embedding sub-steps
+    /maxTokens:/,                        // model call params
+    /Sentry.*not instrumented/i,
+  ];
+  if (debugPatterns.some(p => p.test(msg))) return "debug";
+
+  // ── Info: high-signal pipeline events ──────────────────────
+  const infoPatterns = [
+    /🚀 STARTING/,                                      // Job start
+    /✅ JOB COMPLETE|job \d+ (active|complete)/i,        // Job done
+    /▶ Job \d+ ACTIVE/,                                  // Job picked up
+    /💾 Saving to MongoDB|✓ Updated existing result|✓ Inserted new result/,
+    /\[Pipeline\] ✓ Complete/,                           // Pipeline summary
+    /\[Pipeline\] Evidence:/,                            // Evidence summary
+    /📍 PHASE \[.*\] (STARTED|DONE)/,                   // Phase boundaries only
+    /📊 SCORING (done|computing)/,
+    /\[Phase [0789]\].*✓/,                              // Phase 0/7/8/9 results
+    /\[Worker.*\] ✓ (Redis|MongoDB|Listening)/,         // Startup
+    /\[Worker.*\] 🔧 Starting/,
+    /Server running on/,
+    /\[Analyze\] Queue/i,
+    /\[Seed\]/,
+    /risk: \d+%|credibility: \d+%/i,
+    /account.*creat|registr|new user/i,
+  ];
+  if (infoPatterns.some(p => p.test(msg))) return "info";
+
+  // Everything else → debug (not shown in prod or info filter)
   return "debug";
 }
 

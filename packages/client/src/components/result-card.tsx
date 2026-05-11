@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { AnimatedNumber } from "@/components/animated-number";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import type { AnalysisResult } from "@/types";
 
 interface ResultCardProps {
@@ -9,6 +11,8 @@ interface ResultCardProps {
 }
 
 export function ResultCard({ result }: ResultCardProps) {
+  const [skillsExpanded, setSkillsExpanded] = useState(false);
+
   const riskColor =
     result.riskLevel === "critical" ? "text-[var(--fun-coral)]"
     : result.riskLevel === "high" ? "text-[var(--fun-orange)]"
@@ -61,7 +65,6 @@ export function ResultCard({ result }: ResultCardProps) {
 
       {/* Stats grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Time to Impact */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -76,7 +79,6 @@ export function ResultCard({ result }: ResultCardProps) {
           <p className="text-xs text-[var(--muted-foreground)] mt-1 font-medium">±{result.uncertainty} yrs</p>
         </motion.div>
 
-        {/* Risk % */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -88,7 +90,6 @@ export function ResultCard({ result }: ResultCardProps) {
           <p className="text-xs text-[var(--muted-foreground)] mt-1 font-medium">model estimate</p>
         </motion.div>
 
-        {/* Risk Level */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -124,7 +125,7 @@ export function ResultCard({ result }: ResultCardProps) {
             </div>
           </div>
         </motion.div>
-        {/* Trend */}
+
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -148,48 +149,93 @@ export function ResultCard({ result }: ResultCardProps) {
         </motion.div>
       </div>
 
-      {/* Skills Map Section */}
+      {/* Skills Map Section — collapsible */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.4 }}
         className="fun-card bg-white p-5 sm:p-6"
       >
-        <div className="mb-5">
-          <h3 className="text-lg font-black text-[var(--foreground)]" style={{ fontFamily: 'var(--font-outfit)' }}>
-            Skill Map 🗺️
-          </h3>
-          <p className="text-xs text-[var(--muted-foreground)] font-medium">How your expertise stacks up</p>
+        {/* Header row with collapse toggle */}
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="text-lg font-black text-[var(--foreground)]" style={{ fontFamily: 'var(--font-outfit)' }}>
+              Skill Map 🗺️
+            </h3>
+            <p className="text-xs text-[var(--muted-foreground)] font-medium">How your expertise stacks up</p>
+          </div>
+          <button
+            onClick={() => setSkillsExpanded(v => !v)}
+            className="flex items-center gap-1.5 text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors px-3 py-1.5 rounded-xl bg-slate-50 border border-[var(--border)] hover:bg-slate-100"
+          >
+            {skillsExpanded ? (
+              <><ChevronUp className="w-3.5 h-3.5" /> Collapse</>
+            ) : (
+              <><ChevronDown className="w-3.5 h-3.5" /> Expand</>
+            )}
+          </button>
         </div>
-        
-        <div className="flex flex-wrap gap-2">
-          {Object.entries(result.proficiency).map(([skill, value]) => {
-            const levelColor = 
-              value > 85 ? "bg-[#FFF0F3] text-[var(--fun-coral)] border-[var(--fun-coral)]" :
-              value > 65 ? "bg-[#F3E8FF] text-[#7E22CE] border-[#7E22CE]" :
-              value > 40 ? "bg-[#DBEAFE] text-[#1D4ED8] border-[#1D4ED8]" :
-              "bg-slate-100 text-slate-600 border-slate-300";
-            
-            const levelLabel = 
-              value > 85 ? "Master" :
-              value > 65 ? "Expert" :
-              value > 40 ? "Pro" :
-              "Beginner";
 
-            return (
-              <div 
-                key={skill}
-                className={`px-3 py-1.5 rounded-xl border-2 text-xs font-black flex items-center gap-2 transition-transform hover:scale-105 ${levelColor}`}
-              >
-                <span>{skill}</span>
-                <span className="opacity-50 text-[10px]">{value}%</span>
-                <span className="px-1.5 py-0.5 rounded-lg bg-white/50 text-[9px] uppercase tracking-tighter">
-                  {levelLabel}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+        {skillsExpanded ? (
+          /* Expanded: full pill grid */
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="flex flex-wrap gap-2"
+          >
+            {Object.entries(result.proficiency).map(([skill, value]) => {
+              const levelColor =
+                value > 85 ? "bg-[#FFF0F3] text-[var(--fun-coral)] border-[var(--fun-coral)]" :
+                value > 65 ? "bg-[#F3E8FF] text-[#7E22CE] border-[#7E22CE]" :
+                value > 40 ? "bg-[#DBEAFE] text-[#1D4ED8] border-[#1D4ED8]" :
+                "bg-slate-100 text-slate-600 border-slate-300";
+
+              const levelLabel =
+                value > 85 ? "Master" :
+                value > 65 ? "Expert" :
+                value > 40 ? "Pro" :
+                "Beginner";
+
+              return (
+                <div
+                  key={skill}
+                  className={`px-3 py-1.5 rounded-xl border-2 text-xs font-black flex items-center gap-2 transition-transform hover:scale-105 ${levelColor}`}
+                >
+                  <span>{skill}</span>
+                  <span className="opacity-50 text-[10px]">{value}%</span>
+                  <span className="px-1.5 py-0.5 rounded-lg bg-white/50 text-[9px] uppercase tracking-tighter">
+                    {levelLabel}
+                  </span>
+                </div>
+              );
+            })}
+          </motion.div>
+        ) : (
+          /* Collapsed: single scrollable line */
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
+            style={{ scrollbarWidth: "none" }}
+          >
+            {Object.entries(result.proficiency).map(([skill, value]) => {
+              const levelColor =
+                value > 85 ? "bg-[#FFF0F3] text-[var(--fun-coral)] border-[var(--fun-coral)]" :
+                value > 65 ? "bg-[#F3E8FF] text-[#7E22CE] border-[#7E22CE]" :
+                value > 40 ? "bg-[#DBEAFE] text-[#1D4ED8] border-[#1D4ED8]" :
+                "bg-slate-100 text-slate-600 border-slate-300";
+
+              return (
+                <div
+                  key={skill}
+                  className={`px-2.5 py-1 rounded-lg border-2 text-xs font-bold whitespace-nowrap flex-shrink-0 ${levelColor}`}
+                >
+                  {skill}
+                </div>
+              );
+            })}
+          </motion.div>
+        )}
       </motion.div>
     </div>
   );

@@ -55,7 +55,7 @@ export default function AdminPage() {
   const [skillFilter, setSkillFilter] = useState("");
   const [skillSearch, setSkillSearch] = useState("");
   const [logSearch, setLogSearch] = useState("");
-  const [logLevel, setLogLevel] = useState("all");
+  const [logLevel, setLogLevel] = useState("info");
   const logsRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const chatEndRef = useRef<HTMLDivElement>(null);

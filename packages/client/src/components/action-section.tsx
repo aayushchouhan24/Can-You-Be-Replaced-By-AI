@@ -9,7 +9,7 @@ interface ActionSectionProps {
 
 export function ActionSection({ result }: ActionSectionProps) {
   return (
-    <div className="fun-card fun-card-green p-4 sm:p-6">
+    <div className="flex-1 h-full fun-card fun-card-green p-4 sm:p-6 flex flex-col">
       <p className="text-xs text-[#008060] font-black uppercase tracking-wider mb-4 flex items-center gap-2">
         <span className="text-xl">🚀</span> Action plan
       </p>

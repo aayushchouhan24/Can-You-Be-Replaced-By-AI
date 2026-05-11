@@ -29,7 +29,7 @@ export function RiskCharts({ result }: RiskChartsProps) {
   ], [result.components]);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="flex flex-col gap-4">
       {/* Bar */}
       <div className="fun-card fun-card-coral p-4 sm:p-5">
         <p className="text-xs text-[var(--fun-coral)] font-bold uppercase tracking-wider mb-3">📊 Risk composition</p>

@@ -272,26 +272,34 @@ export default function AnalyzePage() {
               <span>💡</span> These are estimates based on current AI trends — not guarantees! Use them to plan ahead.
             </div>
 
+            {/* Stats + Collapsible Skill Map */}
             <ResultCard result={result} />
 
-            {/* Profile Credibility & Evidence Quality */}
-            <ProfileInsights result={result} />
-
+            {/* Summary · Why this risk · Latest news */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               <ExplanationSection result={result} />
               <NewsSection result={result} />
             </div>
-            <div className="mt-5">
-              <ActionSection result={result} />
-            </div>
 
-            <Suspense fallback={
-              <div className="h-[200px] flex items-center justify-center fun-card">
-                <Loader2 className="h-6 w-6 animate-spin text-[var(--fun-blue)]" />
+            {/* Desktop 2-col: Left = Credibility + Charts | Right = Action Plan */}
+            <div className="flex flex-col lg:flex-row gap-5 items-stretch">
+              {/* Left column */}
+              <div className="flex flex-col gap-5 lg:w-[55%]">
+                <ProfileInsights result={result} />
+                <Suspense fallback={
+                  <div className="h-[200px] flex items-center justify-center fun-card">
+                    <Loader2 className="h-6 w-6 animate-spin text-[var(--fun-blue)]" />
+                  </div>
+                }>
+                  <RiskCharts result={result} />
+                </Suspense>
               </div>
-            }>
-              <RiskCharts result={result} />
-            </Suspense>
+
+              {/* Right column: Action Plan */}
+              <div className="lg:w-[45%] flex">
+                <ActionSection result={result} />
+              </div>
+            </div>
 
 
           </motion.div>
