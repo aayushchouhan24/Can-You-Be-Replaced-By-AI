@@ -5,27 +5,7 @@ import { AnalysisResult } from "../models/AnalysisResult.js";
 import { CloudWatchLogs, type OutputLogEvent } from "@aws-sdk/client-cloudwatch-logs";
 import { config } from "../lib/config.js";
 import { adminOnly } from "../middleware/auth.js";
-
-// ── In-memory ring buffer for dev logs (max 300 entries) ────────
-const LOG_BUFFER_MAX = 300;
-const logBuffer: { timestamp: number; message: string }[] = [];
-
-function pushLog(message: string) {
-  logBuffer.push({ timestamp: Date.now(), message });
-  if (logBuffer.length > LOG_BUFFER_MAX) logBuffer.shift();
-}
-
-// Patch console methods ONCE on module load
-["log", "warn", "error", "info", "debug"].forEach((method) => {
-  const orig = (console as any)[method].bind(console);
-  (console as any)[method] = (...args: unknown[]) => {
-    orig(...args);
-    const msg = args
-      .map((a) => (typeof a === "string" ? a : JSON.stringify(a)))
-      .join(" ");
-    pushLog(msg);
-  };
-});
+import { getLogBuffer, clearLogBuffer, subscribeSSE, type LogEntry } from "../lib/logger.js";
 
 const router = Router();
 router.use(adminOnly); // All admin routes require X-Admin-Key
@@ -115,22 +95,24 @@ router.get("/users", async (_req, res) => {
 });
 
 // ── Live logs from CloudWatch (prod) / ring buffer (dev) ────────
+// ── GET /logs — fetch stored logs (initial load + polling fallback) ──
 router.get("/logs", async (req, res) => {
   try {
     const isProd = process.env.NODE_ENV === "production";
     const limit = Math.min(parseInt(req.query.limit as string) || 300, 500);
-    const logGroupName = (req.query.group as string) || "/ecs/cybrba-api";
 
     if (!isProd) {
-      // In dev: serve the in-memory ring buffer
       const since = req.query.since ? parseInt(req.query.since as string) : 0;
+      const buffer = getLogBuffer();
       const events = since
-        ? logBuffer.filter((e) => e.timestamp > since).slice(-limit)
-        : logBuffer.slice(-limit);
-      res.json({ events, source: "dev-buffer", total: logBuffer.length });
+        ? buffer.filter((e) => e.timestamp > since).slice(-limit)
+        : buffer.slice(-limit);
+      res.json({ events, source: "redis-buffer", total: buffer.length });
       return;
     }
 
+    // Production: CloudWatch
+    const logGroupName = (req.query.group as string) || "/ecs/cybrba-api";
     const cwl = new CloudWatchLogs({
       region: config.aws.region,
       credentials: {
@@ -139,7 +121,6 @@ router.get("/logs", async (req, res) => {
       },
     });
 
-    // Get latest log stream
     const streamsResp = await cwl.describeLogStreams({
       logGroupName,
       orderBy: "LastEventTime",
@@ -148,10 +129,7 @@ router.get("/logs", async (req, res) => {
     });
 
     const streamName = streamsResp.logStreams?.[0]?.logStreamName;
-    if (!streamName) {
-      res.json({ events: [] });
-      return;
-    }
+    if (!streamName) { res.json({ events: [] }); return; }
 
     const since = req.query.since ? parseInt(req.query.since as string) : Date.now() - 5 * 60 * 1000;
 
@@ -164,14 +142,57 @@ router.get("/logs", async (req, res) => {
 
     const events = (logsResp.events || []).map((e: OutputLogEvent) => ({
       timestamp: e.timestamp,
-      message: e.message?.replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").trim(),
+      level: "info" as const,
+      source: "cloudwatch",
+      message: e.message?.replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").trim() || "",
     }));
 
-    res.json({ events, streamName, nextToken: logsResp.nextForwardToken });
+    res.json({ events, streamName });
   } catch (error) {
     console.error("[Logs] Error:", error);
     res.status(500).json({ error: "Failed to fetch logs" });
   }
+});
+
+// ── GET /logs/stream — SSE real-time log stream ──────────────────
+router.get("/logs/stream", (req, res) => {
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no",
+  });
+
+  // Send existing buffer as initial burst
+  const buffer = getLogBuffer();
+  for (const entry of buffer.slice(-100)) {
+    res.write(`data: ${JSON.stringify(entry)}\n\n`);
+  }
+
+  // Subscribe to new logs
+  const unsubscribe = subscribeSSE((entry: LogEntry) => {
+    try {
+      res.write(`data: ${JSON.stringify(entry)}\n\n`);
+    } catch {
+      unsubscribe();
+    }
+  });
+
+  // Heartbeat to keep connection alive
+  const heartbeat = setInterval(() => {
+    try { res.write(": heartbeat\n\n"); } catch { clearInterval(heartbeat); }
+  }, 15000);
+
+  req.on("close", () => {
+    unsubscribe();
+    clearInterval(heartbeat);
+  });
+});
+
+// ── DELETE /logs — clear log buffer ──────────────────────────────
+router.delete("/logs", (_req, res) => {
+  clearLogBuffer();
+  res.json({ ok: true, message: "Log buffer cleared" });
 });
 
 // ── AI Model Registry — CRUD ─────────────────────────────────────

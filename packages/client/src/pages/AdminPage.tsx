@@ -22,7 +22,7 @@ interface UserRow {
   isAdmin: boolean; createdAt: string;
   latestResult: { shareId: string; risk: number; riskLevel: string; skills: string[]; createdAt: string } | null;
 }
-interface LogEvent { timestamp: number; message: string; }
+interface LogEvent { timestamp: number; level: string; source: string; message: string; }
 type Tab = "overview" | "users" | "logs" | "ai";
 
 interface BedrockModelDoc {
@@ -284,34 +284,86 @@ export default function AdminPage() {
     catch (e) { console.error(e); } finally { setUsersLoading(false); }
   }, [adminKey]);
 
-  const fetchLogs = useCallback(async (since?: number) => {
+  // ── Log system: SSE streaming + REST fallback ──────────────────
+  const sseRef = useRef<EventSource | null>(null);
+  const autoScrollRef = useRef(true);
+
+  const connectSSE = useCallback(() => {
+    if (sseRef.current) { sseRef.current.close(); sseRef.current = null; }
+    const url = api(`/api/admin/logs/stream?key=${adminKey}`);
+    const es = new EventSource(url);
+    sseRef.current = es;
+    setLogsLive(true);
+
+    es.onmessage = (event) => {
+      try {
+        const entry = JSON.parse(event.data) as LogEvent;
+        setLogs(prev => {
+          const next = [...prev, entry];
+          return next.length > 300 ? next.slice(-300) : next;
+        });
+      } catch { /* ignore parse errors */ }
+    };
+
+    es.onerror = () => {
+      // Auto-reconnect after 3s
+      es.close();
+      sseRef.current = null;
+      setLogsLive(false);
+      setTimeout(() => {
+        if (tab === "logs") connectSSE();
+      }, 3000);
+    };
+  }, [adminKey, tab]);
+
+  const disconnectSSE = useCallback(() => {
+    if (sseRef.current) { sseRef.current.close(); sseRef.current = null; }
+    setLogsLive(false);
+  }, []);
+
+  const fetchLogs = useCallback(async () => {
     setLogsLoading(true);
     try {
-      const url = api(`/api/admin/logs${since ? `?since=${since}` : ""}`);
-      const res = await fetch(url, { headers: adminHeaders });
+      const res = await fetch(api("/api/admin/logs"), { headers: adminHeaders });
       const data = await res.json();
-      setLogs(prev => since ? [...prev, ...(data.events || [])].slice(-500) : (data.events || []));
+      setLogs(data.events || []);
     } catch (e) { console.error(e); } finally { setLogsLoading(false); }
   }, [adminKey]);
 
+  const clearLogs = useCallback(async () => {
+    try {
+      await fetch(api("/api/admin/logs"), { method: "DELETE", headers: adminHeaders });
+      setLogs([]);
+    } catch (e) { console.error(e); }
+  }, [adminKey]);
+
+  // Auto-scroll when new logs arrive
   useEffect(() => {
-    if (logsRef.current) logsRef.current.scrollTop = logsRef.current.scrollHeight;
+    if (autoScrollRef.current && logsRef.current) {
+      logsRef.current.scrollTop = logsRef.current.scrollHeight;
+    }
   }, [logs]);
 
+  // Handle scroll — disable auto-scroll if user scrolled up
+  const handleLogScroll = useCallback(() => {
+    if (!logsRef.current) return;
+    const el = logsRef.current;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    autoScrollRef.current = atBottom;
+  }, []);
+
+  // Connect SSE when entering logs tab, disconnect when leaving
   useEffect(() => {
-    clearInterval(pollRef.current);
-    if (logsLive && tab === "logs") {
-      pollRef.current = setInterval(() => {
-        const since = logs.length > 0 ? logs[logs.length - 1].timestamp + 1 : undefined;
-        fetchLogs(since);
-      }, 5000);
+    if (tab === "logs") {
+      connectSSE();
+    } else {
+      disconnectSSE();
     }
-    return () => clearInterval(pollRef.current);
-  }, [logsLive, tab, logs, fetchLogs]);
+    return () => disconnectSSE();
+  }, [tab]);
 
   useEffect(() => {
     if (tab === "users" && users.length === 0) fetchUsers();
-    if (tab === "logs" && logs.length === 0) fetchLogs();
     if (tab === "ai" && models.length === 0) fetchModels();
   }, [tab]);
 
@@ -334,14 +386,15 @@ export default function AdminPage() {
     return matchSearch && matchRisk && matchSkill;
   });
 
-  // Filtered logs
+  // Filtered logs — use structured level field
   const filteredLogs = logs.filter(e => {
     const msg = e.message || "";
     const matchSearch = !logSearch || msg.toLowerCase().includes(logSearch.toLowerCase());
-    const isError = /error|fail|exception|fatal/i.test(msg);
-    const isWarn = /warn/i.test(msg);
-    const isInfo = !isError && !isWarn;
-    const matchLevel = logLevel === "all" || (logLevel === "error" && isError) || (logLevel === "warn" && isWarn) || (logLevel === "info" && isInfo);
+    const level = e.level || "info";
+    const matchLevel = logLevel === "all" 
+      || (logLevel === "error" && level === "error") 
+      || (logLevel === "warn" && (level === "warn" || level === "error"))
+      || (logLevel === "info" && level !== "debug");
     return matchSearch && matchLevel;
   });
 
@@ -631,37 +684,48 @@ export default function AdminPage() {
                       </button>
                     ))}
                   </div>
+                  <button onClick={() => clearLogs()}
+                    className="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-red-400 transition-colors">
+                    <X className="w-3.5 h-3.5" /> Clear
+                  </button>
                   <button onClick={() => fetchLogs()} disabled={logsLoading}
                     className="flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-white transition-colors">
                     <RefreshCw className={`w-3.5 h-3.5 ${logsLoading ? "animate-spin" : ""}`} /> Refresh
                   </button>
-                  <button onClick={() => setLogsLive(l => !l)}
-                    className={`flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg transition-all ${
-                      logsLive ? "bg-green-500/20 text-green-400 border border-green-500/30" : "text-slate-500 hover:text-slate-300"
-                    }`}>
-                    <Activity className="w-3.5 h-3.5" />{logsLive ? "Live" : "Go Live"}
-                  </button>
+                  <span className={`flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg ${
+                    logsLive ? "bg-green-500/20 text-green-400 border border-green-500/30" : "bg-red-500/20 text-red-400 border border-red-500/30"
+                  }`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${logsLive ? "bg-green-400 animate-pulse" : "bg-red-400"}`} />
+                    {logsLive ? "SSE Connected" : "Disconnected"}
+                  </span>
                 </div>
 
                 {/* Scrollable log output */}
-                <div ref={logsRef} className="flex-1 overflow-y-auto p-4 font-mono text-xs space-y-0.5"
+                <div ref={logsRef} onScroll={handleLogScroll}
+                  className="flex-1 overflow-y-auto p-4 font-mono text-xs space-y-0.5"
                   style={{ scrollbarWidth: "thin", scrollbarColor: "#333 transparent" }}>
                   {logsLoading && logs.length === 0 ? (
                     <div className="flex items-center justify-center h-full gap-2 text-slate-500">
                       <Loader2 className="w-4 h-4 animate-spin" /> Loading logs…
                     </div>
                   ) : filteredLogs.length === 0 ? (
-                    <div className="text-slate-600 text-center pt-20">No logs match. Click Refresh.</div>
+                    <div className="text-slate-600 text-center pt-20">No logs match filters.</div>
                   ) : filteredLogs.map((e, i) => {
                     const msg = e.message || "";
-                    const isError = /error|fail|exception|fatal/i.test(msg);
-                    const isWarn  = /warn/i.test(msg);
-                    const isOk    = /✓|success|started|ready|connected/i.test(msg);
-                    const color   = isError ? "text-red-400" : isWarn ? "text-yellow-400" : isOk ? "text-green-400" : "text-slate-400";
+                    const level = e.level || "info";
+                    const color = level === "error" ? "text-red-400" 
+                      : level === "warn" ? "text-yellow-400" 
+                      : /✓|✅|complete|connected|done/i.test(msg) ? "text-green-400" 
+                      : "text-slate-400";
+                    const sourceBadge = e.source?.startsWith("worker") 
+                      ? "text-purple-400" : "text-cyan-400";
                     return (
-                      <div key={i} className="flex gap-3 hover:bg-white/5 rounded px-2 py-0.5 -mx-2">
-                        <span className="text-slate-600 shrink-0">
+                      <div key={i} className="flex gap-2 hover:bg-white/5 rounded px-2 py-0.5 -mx-2">
+                        <span className="text-slate-600 shrink-0 tabular-nums">
                           {new Date(e.timestamp || 0).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                        </span>
+                        <span className={`${sourceBadge} shrink-0 w-16 text-right truncate opacity-60`}>
+                          {e.source || "sys"}
                         </span>
                         <span className={`${color} break-all`}>{msg}</span>
                       </div>
@@ -671,8 +735,8 @@ export default function AdminPage() {
 
                 {/* Footer */}
                 <div className="shrink-0 px-4 py-2 border-t border-white/10 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-600 font-mono">{filteredLogs.length} / {logs.length} events</span>
-                  {logsLive && <span className="flex items-center gap-1.5 text-[11px] text-green-400 font-bold"><span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />Polling every 5s</span>}
+                  <span className="text-[11px] text-slate-600 font-mono">{filteredLogs.length} / {logs.length} events (max 300)</span>
+                  {logsLive && <span className="flex items-center gap-1.5 text-[11px] text-green-400 font-bold"><span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />Real-time SSE stream</span>}
                 </div>
               </motion.div>
             )}

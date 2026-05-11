@@ -7,9 +7,13 @@ import { connectDB } from "./lib/mongodb.js";
 import { AnalysisResult } from "./models/AnalysisResult.js";
 import { getClaudeAnalysis } from "./lib/bedrock.js";
 import type { ProgressEvent } from "./lib/pipeline/types.js";
+import { initLogSystem } from "./lib/logger.js";
 
 const WORKER_ID = crypto.randomBytes(4).toString("hex");
 const CONCURRENCY = 2;
+
+// Initialize log system BEFORE any console output — publish mode (no subscribe)
+await initLogSystem(`worker:${WORKER_ID}`);
 
 console.log(`[Worker ${WORKER_ID}] 🔧 Starting (concurrency: ${CONCURRENCY})...`);
 

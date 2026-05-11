@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { initLogSystem } from "./lib/logger.js";
 // Sentry instrument MUST be the first import — initializes before everything else
 import "./instrument.js";
 import * as Sentry from "@sentry/node";
@@ -116,6 +117,8 @@ Sentry.setupExpressErrorHandler(app);
 
 // ── Start ──
 app.listen(PORT, async () => {
+  // Init log system FIRST — subscribe mode (aggregates worker logs too)
+  await initLogSystem("server", { subscribe: true });
   console.log(`Server running on http://localhost:${PORT}`);
   // Seed model registry from env on first boot
   seedModelsFromEnv().catch(e => console.error("[Seed] Failed:", e));

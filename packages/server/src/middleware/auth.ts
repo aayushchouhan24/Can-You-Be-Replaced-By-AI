@@ -8,7 +8,8 @@ import type { Request, Response, NextFunction } from "express";
  * as ADMIN_SECRET env var. In dev it falls back to "dev-admin-secret".
  */
 export function adminOnly(req: Request, res: Response, next: NextFunction): void {
-  const key = req.headers["x-admin-key"] as string | undefined;
+  // Accept admin key from header OR query param (EventSource doesn't support headers)
+  const key = (req.headers["x-admin-key"] as string | undefined) || (req.query.key as string | undefined);
   const expected = process.env.ADMIN_SECRET || "dev-admin-secret";
 
   if (!key || key !== expected) {

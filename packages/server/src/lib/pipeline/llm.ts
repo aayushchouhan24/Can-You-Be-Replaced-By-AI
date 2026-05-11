@@ -144,10 +144,20 @@ export async function callTypedLLM(
       }
 
       console.error(`[LLM:${type}] ✗ All models exhausted. Last error (${modelId}): ${msg.substring(0, 120)}`);
+      // All models of this type failed during execution — fall back to reasoning
+      if (type !== "reasoning" && type !== "deep reasoning") {
+        console.warn(`[LLM] ⚡ Falling back from exhausted "${type}" → reasoning models`);
+        return callTypedLLM("reasoning", system, prompt, opts);
+      }
       return null;
     }
   }
 
+  // Should not reach here, but safety fallback
+  if (type !== "reasoning" && type !== "deep reasoning") {
+    console.warn(`[LLM] ⚡ No result from "${type}" loop — falling back to reasoning`);
+    return callTypedLLM("reasoning", system, prompt, opts);
+  }
   return null;
 }
 
