@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
-import obfuscatorPlugin from "vite-plugin-obfuscator";
+import { viteObfuscateFile } from "vite-plugin-obfuscator";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -12,7 +12,7 @@ export default defineConfig({
     // ── JavaScript Obfuscator — production only ──────────────────
     // Runs AFTER Terser minification for a two-pass hardening.
     isProd &&
-      obfuscatorPlugin({
+      viteObfuscateFile({
         options: {
           // ── Identifier mangling ──────────────────────────────
           identifierNamesGenerator: "mangled-shuffled", // a,b,c… shuffled
