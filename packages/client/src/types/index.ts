@@ -102,3 +102,58 @@ export type SelectedSkill = {
   name: string;
   proficiency: number;
 };
+
+// ─── Client Intelligence ───
+export type ClientIntel = {
+  session: {
+    timestamp: number;
+    timezone: string;
+    languages: string[];
+    referrer: string;
+    currentUrl: string;
+    userAgent: string;
+  };
+
+  network: {
+    ip?: string;
+    city?: string;
+    region?: string;
+    country?: string;
+    isp?: string;
+    org?: string;
+    timezone?: string;
+
+    vpn?: boolean;
+    proxy?: boolean;
+    hosting?: boolean;
+
+    online: boolean;
+
+    connectionType?: string;
+    effectiveType?: string;
+
+    downlink?: number;
+    rtt?: number;
+    saveData?: boolean;
+
+    estimatedLatencyMs?: number;
+  };
+
+  environment: {
+    platform: string;
+    hardwareConcurrency?: number;
+    deviceMemory?: number;
+
+    cookieEnabled: boolean;
+    doNotTrack: string | null;
+
+    maxTouchPoints: number;
+
+    pdfViewerEnabled?: boolean;
+  };
+
+  browser: {
+    vendor: string;
+    language: string;
+  };
+};
