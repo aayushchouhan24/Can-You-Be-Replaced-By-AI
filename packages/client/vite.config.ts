@@ -1,64 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
-import { viteObfuscateFile } from "vite-plugin-obfuscator";
-
-const isProd = process.env.NODE_ENV === "production";
 
 export default defineConfig({
-  plugins: [
-    react(),
-
-    // ── JavaScript Obfuscator — production only ──────────────────
-    // Runs AFTER Terser minification for a two-pass hardening.
-    isProd &&
-      viteObfuscateFile({
-        options: {
-          // ── Identifier mangling ──────────────────────────────
-          identifierNamesGenerator: "mangled-shuffled", // a,b,c… shuffled
-          renameGlobals: false,             // keep global names safe
-          renameProperties: false,          // too aggressive → runtime breaks
-
-          // ── String obfuscation ───────────────────────────────
-          stringArray: true,
-          stringArrayEncoding: ["rc4"],     // RC4-encode string literals
-          stringArrayThreshold: 0.85,       // 85 % of strings go into array
-          stringArrayIndexShift: true,
-          stringArrayRotate: true,
-          stringArrayShuffle: true,
-          stringArrayWrappersCount: 1,
-          stringArrayWrappersChainedCalls: false,
-          stringArrayWrappersParametersMaxCount: 2,
-          stringArrayWrappersType: "variable",
-
-          // ── Control flow ─────────────────────────────────────
-          controlFlowFlattening: false,
-
-          // ── Dead / junk code injection ───────────────────────
-          deadCodeInjection: false,
-
-          // ── Number & unicode obfuscation ─────────────────────
-          numbersToExpressions: true,
-          unicodeEscapeSequence: false,     // keep output ASCII-safe
-
-          // ── Self-defending & debug protection ────────────────
-          selfDefending: false,             // breaks in strict CSP envs
-          disableConsoleOutput: false,      // keep console (Sentry needs it)
-          debugProtection: false,           // causes DevTools freezes
-
-          // ── Source map ───────────────────────────────────────
-          sourceMap: false,
-          sourceMapMode: "separate",
-
-          // ── Misc ─────────────────────────────────────────────
-          splitStrings: true,
-          splitStringsChunkLength: 6,
-          transformObjectKeys: true,
-          simplify: true,
-          compact: true,
-        },
-      }),
-  ].filter(Boolean),
+  plugins: [react()],
 
   resolve: {
     alias: {
@@ -74,20 +19,14 @@ export default defineConfig({
   },
 
   build: {
-    // ── Minifier: Terser (more aggressive than esbuild default) ──
+    // ── Minifier: Terser — max compression, module-graph-safe ────
     minify: "terser",
     terserOptions: {
       compress: {
-        // Max dead-code elimination
-        drop_console: true,          // strip all console.* calls
-        drop_debugger: true,         // strip debugger statements
-        passes: 3,                   // 3 compression passes
-        pure_funcs: [                // treat these as side-effect-free
-          "console.log",
-          "console.info",
-          "console.debug",
-          "console.warn",
-        ],
+        drop_console: true,
+        drop_debugger: true,
+        passes: 3,
+        pure_funcs: ["console.log", "console.info", "console.debug", "console.warn"],
         unsafe: true,
         unsafe_arrows: true,
         unsafe_comps: true,
@@ -110,14 +49,13 @@ export default defineConfig({
         unused: true,
       },
       mangle: {
-        // Shorten all local variable + function names
         toplevel: false,
         eval: false,
-        properties: false,          // mangling properties breaks React
+        properties: false, // mangling properties breaks React
       },
       format: {
-        comments: false,            // strip ALL comments
-        ascii_only: true,           // pure ASCII output
+        comments: false,   // strip ALL comments
+        ascii_only: true,  // pure ASCII output
         beautify: false,
         indent_level: 0,
       },
@@ -126,35 +64,27 @@ export default defineConfig({
     // ── Source maps: OFF in prod ──────────────────────────────────
     sourcemap: false,
 
-    // ── Chunk splitting strategy ──────────────────────────────────
+    // ── Chunk splitting ───────────────────────────────────────────
     rollupOptions: {
       output: {
-        // Deterministic but opaque chunk names
         chunkFileNames: "assets/[hash].js",
         entryFileNames: "assets/[hash].js",
         assetFileNames: "assets/[hash].[ext]",
-
-        // Manual chunk splitting: keeps vendor cache separate
         manualChunks(id) {
           if (id.includes("node_modules")) {
             if (id.includes("react") || id.includes("react-dom")) return "r";
             if (id.includes("framer-motion")) return "fm";
-            if (id.includes("recharts") || id.includes("d3") || id.includes("victory")) return "ch";
+            if (id.includes("recharts") || id.includes("d3")) return "ch";
             if (id.includes("@radix-ui")) return "rx";
             if (id.includes("lucide")) return "ic";
-            return "v"; // everything else in one vendor chunk
+            return "v";
           }
         },
       },
     },
 
-    // ── Target: modern browsers only (smaller output) ─────────────
     target: ["es2020", "chrome90", "firefox88", "safari14"],
-
-    // ── Asset inlining threshold ──────────────────────────────────
     assetsInlineLimit: 4096,
-
-    // ── Chunk size warning ────────────────────────────────────────
     chunkSizeWarningLimit: 1000,
   },
 });
