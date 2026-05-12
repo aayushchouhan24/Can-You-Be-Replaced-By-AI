@@ -11,7 +11,8 @@
     "typecheck": "npm run typecheck -w packages/client && npm run typecheck -w packages/server",
     "build": "npm run build -w packages/client && npm run build -w packages/server",
     "start": "npm run start -w packages/server",
-    "prepare": "husky"
+    "prepare": "husky",
+    "preinstall": "npx only-allow npm"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",
