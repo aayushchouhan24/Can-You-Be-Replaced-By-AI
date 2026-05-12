@@ -89,7 +89,8 @@ export function RegistrationModal({ isOpen, onClose, onSuccess }: RegistrationMo
 
     setIsLoading(true);
     try {
-      const clientIntel = await collectClientIntel().catch(() => undefined);
+      // Only collect intel if we didn't just collect it during the registration step
+      const clientIntel = pendingUser ? undefined : await collectClientIntel().catch(() => undefined);
 
       const response = await fetch(api("/api/auth/login"), {
         method: "POST",

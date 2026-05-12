@@ -63,7 +63,7 @@ export async function collectClientIntel(): Promise<ClientIntel> {
       currentUrl: location.href,
       userAgent: navigator.userAgent,
     },
-
+ 
     network: {
       ...ipInfo,
       online: navigator.onLine,
