@@ -1321,10 +1321,11 @@ export default function AdminPage() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             {/* Session */}
                             <IntelCard title="🕐 Session" rows={[
+                              ["Session ID", ci.session?.sessionId],
+                              ["First Seen", ci.session?.timestamp ? new Date(ci.session.timestamp).toLocaleString("en-IN") : undefined],
                               ["Timezone", ci.session?.timezone],
                               ["Languages", ci.session?.languages?.join(", ")],
                               ["Referrer", ci.session?.referrer || "Direct"],
-                              ["First Seen", ci.session?.firstSeen ? new Date(ci.session.firstSeen).toLocaleString("en-IN") : undefined],
                             ]} />
 
                             {/* Browser */}
@@ -1333,64 +1334,46 @@ export default function AdminPage() {
                               ["Language", ci.browser?.language],
                               ["Vendor", ci.browser?.vendor],
                               ["Webdriver", ci.browser?.webdriver ? "Yes ⚠️" : "No"],
+                              ["Java Enabled", ci.browser?.javaEnabled ? "Yes" : "No"],
                             ]} />
 
-                            {/* Network */}
-                            <IntelCard title="📡 Network" rows={[
+                            {/* Network & Location */}
+                            <IntelCard title="📍 Network & Location" rows={[
+                              ["IP Address", ci.network?.ip],
+                              ["Location", [ci.network?.city, ci.network?.region, ci.network?.country].filter(Boolean).join(", ")],
+                              ["ISP / Org", ci.network?.org || ci.network?.isp],
+                              ["Security", [ci.network?.vpn && "VPN", ci.network?.proxy && "Proxy", ci.network?.hosting && "Datacenter"].filter(Boolean).join(", ") || "Clean"],
+                            ]} />
+
+                            {/* Connection Specs */}
+                            <IntelCard title="📡 Connection Specs" rows={[
                               ["Online", ci.network?.online ? "Yes" : "No"],
-                              ["Connection", ci.network?.connectionType],
+                              ["Type", ci.network?.effectiveType || ci.network?.connectionType],
                               ["Downlink", ci.network?.downlink ? `${ci.network.downlink} Mbps` : undefined],
-                              ["RTT", ci.network?.rtt ? `${ci.network.rtt}ms` : undefined],
+                              ["RTT / Ping", ci.network?.rtt ? `${ci.network.rtt}ms` : undefined],
+                              ["Real Latency", ci.network?.estimatedLatencyMs ? `${ci.network.estimatedLatencyMs}ms` : undefined],
                               ["Save Data", ci.network?.saveData ? "Yes" : "No"],
                             ]} />
 
-                            {/* Device */}
-                            <IntelCard title="💻 Device" rows={[
+                            {/* Hardware & Environment */}
+                            <IntelCard title="💻 Hardware Environment" rows={[
                               ["Platform", ci.environment?.platform],
                               ["CPU Cores", ci.environment?.hardwareConcurrency],
                               ["Device Memory", ci.environment?.deviceMemory ? `${ci.environment.deviceMemory} GB` : undefined],
                               ["Touch Points", ci.environment?.maxTouchPoints],
-                              ["Cookies", ci.environment?.cookieEnabled ? "Enabled" : "Disabled"],
+                              ["PDF Viewer", ci.environment?.pdfViewerEnabled ? "Enabled" : undefined],
                               ["Do Not Track", ci.environment?.doNotTrack ?? "Not set"],
                             ]} />
 
-                            {/* Screen */}
-                            <IntelCard title="🖥️ Screen" rows={[
-                              ["Resolution", ci.screen ? `${ci.screen.width}×${ci.screen.height}` : undefined],
-                              ["Available", ci.screen ? `${ci.screen.availWidth}×${ci.screen.availHeight}` : undefined],
-                              ["Color Depth", ci.screen?.colorDepth ? `${ci.screen.colorDepth}-bit` : undefined],
-                              ["Pixel Ratio", ci.screen?.pixelRatio],
-                              ["Orientation", ci.screen?.orientation],
+                            {/* Storage & Fingerprint */}
+                            <IntelCard title="💾 Storage Tracking" rows={[
+                              ["Cookies", ci.storage?.cookies?.enabled ? `${ci.storage.cookies.count} stored` : "Disabled"],
+                              ["Local Storage", ci.storage?.localStorage?.available ? `${ci.storage.localStorage.itemCount} items` : "Disabled"],
+                              ["Session Storage", ci.storage?.sessionStorage?.available ? `${ci.storage.sessionStorage.itemCount} items` : "Disabled"],
+                              ["IndexedDB", ci.storage?.indexedDB?.available ? `Available (${ci.storage.indexedDB.databases?.length || 0})` : "Disabled"],
+                              ["Service Worker", ci.storage?.serviceWorker?.registered ? "Registered" : "None"],
+                              ["Persistent ID", ci.storage?.persistentId],
                             ]} />
-
-                            {/* Graphics */}
-                            <IntelCard title="🎮 Graphics" rows={[
-                              ["WebGL", ci.graphics?.webgl ? "Supported" : "Not supported"],
-                              ["GPU Vendor", ci.graphics?.gpuVendor],
-                              ["GPU Renderer", ci.graphics?.gpuRenderer],
-                              ["WebGL Version", ci.graphics?.webglVersion],
-                            ]} />
-                          </div>
-
-                          {/* Capabilities */}
-                          <div className="bg-slate-50 rounded-2xl p-4">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">⚡ Capabilities</p>
-                            <div className="flex flex-wrap gap-2">
-                              {Object.entries(ci.capabilities || {}).map(([key, val]) => (
-                                <span key={key} className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
-                                  val ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-400"
-                                }`}>
-                                  {val ? "✓" : "✗"} {key}
-                                </span>
-                              ))}
-                              {(ci.storage ? Object.entries(ci.storage) : []).map(([key, val]) => (
-                                <span key={`s-${key}`} className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
-                                  val ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-400"
-                                }`}>
-                                  {val ? "✓" : "✗"} {key}
-                                </span>
-                              ))}
-                            </div>
                           </div>
                         </div>
                       );
