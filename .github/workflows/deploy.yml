@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   AWS_REGION: ap-south-2
   ECR_REPOSITORY: cybrba-backend
   ECS_CLUSTER: cybrba-cluster
