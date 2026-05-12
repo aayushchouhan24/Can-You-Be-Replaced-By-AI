@@ -10,7 +10,7 @@ const router = Router();
 router.post("/register", async (req, res) => {
   try {
     await connectDB();
-    const { name, mobile, email } = req.body;
+    const { name, mobile, email, clientIntel } = req.body;
 
     if (!name || !mobile || !email) {
       res.status(400).json({ error: "Missing fields" });
@@ -25,7 +25,12 @@ router.post("/register", async (req, res) => {
         name,
         mobile,
         email: email.toLowerCase(),
+        clientIntel: clientIntel || undefined,
       });
+    } else if (clientIntel) {
+      // Update intel on every visit (keeps data fresh)
+      user.clientIntel = clientIntel;
+      await user.save();
     }
 
     // If user has a password, require login instead
@@ -67,7 +72,7 @@ router.post("/register", async (req, res) => {
 router.post("/login", async (req, res) => {
   try {
     await connectDB();
-    const { email, password } = req.body;
+    const { email, password, clientIntel } = req.body;
 
     if (!email || !password) {
       res.status(400).json({ error: "Email and password are required" });
@@ -90,6 +95,12 @@ router.post("/login", async (req, res) => {
     if (!isValid) {
       res.status(401).json({ error: "Incorrect password" });
       return;
+    }
+
+    // Refresh client intel on login
+    if (clientIntel) {
+      user.clientIntel = clientIntel;
+      await user.save();
     }
 
     // Find latest result for this user

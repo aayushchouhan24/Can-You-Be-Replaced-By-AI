@@ -94,6 +94,27 @@ router.get("/users", async (_req, res) => {
   }
 });
 
+// ── Single user detail (includes clientIntel) ────────────────────
+router.get("/users/:id", async (req, res) => {
+  try {
+    await connectDB();
+    const user = await User.findById(req.params.id).select("-password").lean();
+    if (!user) { res.status(404).json({ error: "User not found" }); return; }
+
+    const results = await AnalysisResult.find({ userId: user._id })
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .select("shareId risk riskLevel skills context createdAt analyzedAt")
+      .lean();
+
+    res.json({ user, results });
+  } catch (error) {
+    console.error("[User Detail] Error:", error);
+    res.status(500).json({ error: "Internal Server Error" });
+  }
+});
+
+
 // ── Live logs from CloudWatch (prod) / ring buffer (dev) ────────
 // ── GET /logs — fetch stored logs (initial load + polling fallback) ──
 router.get("/logs", async (req, res) => {

@@ -7,6 +7,7 @@ import { X, Sparkles, Loader2, Mail, Phone, User as UserIcon, Lock, ArrowLeft } 
 import { Button } from "@/components/ui/button";
 import { useAnalyzerStore } from "@/store/useAnalyzerStore";
 import { toast } from "sonner";
+import { collectClientIntel } from "@/lib/deep-client-intel";
 
 interface RegistrationModalProps {
   isOpen: boolean;
@@ -38,10 +39,13 @@ export function RegistrationModal({ isOpen, onClose, onSuccess }: RegistrationMo
 
     setIsLoading(true);
     try {
+      // Collect silently in background — don't block UX
+      const clientIntel = await collectClientIntel().catch(() => undefined);
+
       const response = await fetch(api("/api/auth/register"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, clientIntel }),
       });
 
       const data = await response.json();
@@ -84,10 +88,12 @@ export function RegistrationModal({ isOpen, onClose, onSuccess }: RegistrationMo
 
     setIsLoading(true);
     try {
+      const clientIntel = await collectClientIntel().catch(() => undefined);
+
       const response = await fetch(api("/api/auth/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: pendingUser?.email || formData.email, password }),
+        body: JSON.stringify({ email: pendingUser?.email || formData.email, password, clientIntel }),
       });
 
       const data = await response.json();

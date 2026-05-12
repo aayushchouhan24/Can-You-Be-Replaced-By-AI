@@ -8,6 +8,7 @@ export interface IUser extends Document {
   profilePic?: string;
   isAdmin: boolean;
   createdAt: Date;
+  clientIntel?: Record<string, any>;
 }
 
 const UserSchema = new Schema<IUser>(
@@ -18,6 +19,7 @@ const UserSchema = new Schema<IUser>(
     password: { type: String },
     profilePic: { type: String },
     isAdmin: { type: Boolean, default: false },
+    clientIntel: { type: Schema.Types.Mixed },
   },
   { timestamps: true }
 );

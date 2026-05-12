@@ -25,6 +25,18 @@ interface UserRow {
 interface LogEvent { timestamp: number; level: string; source: string; message: string; }
 type Tab = "overview" | "users" | "logs" | "ai";
 
+interface UserDetail {
+  user: {
+    _id: string; name: string; email: string; mobile: string; profilePic?: string;
+    isAdmin: boolean; createdAt: string;
+    clientIntel?: Record<string, any>;
+  };
+  results: {
+    shareId: string; risk: number; riskLevel: string; skills: string[];
+    context?: any; createdAt: string;
+  }[];
+}
+
 interface BedrockModelDoc {
   modelId: string;
   label?: string;
@@ -78,6 +90,9 @@ export default function AdminPage() {
   const [rankings, setRankings] = useState<Record<string, string[]>>({});  // type → ordered modelId[]
   const [confirmModal, setConfirmModal] = useState<{ show: boolean; title: string; message: string; onConfirm: () => void; type: "danger" | "warning" }>({
     show: false, title: "", message: "", onConfirm: () => {}, type: "warning"
+  });
+  const [userDetailModal, setUserDetailModal] = useState<{ show: boolean; data: UserDetail | null; loading: boolean }>({
+    show: false, data: null, loading: false,
   });
 
   useEffect(() => {
@@ -283,6 +298,18 @@ export default function AdminPage() {
     try { const res = await fetch(api("/api/admin/users"), { headers: adminHeaders }); setUsers(await res.json()); }
     catch (e) { console.error(e); } finally { setUsersLoading(false); }
   }, [adminKey]);
+
+  const openUserDetail = async (userId: string) => {
+    setUserDetailModal({ show: true, data: null, loading: true });
+    try {
+      const res = await fetch(api(`/api/admin/users/${userId}`), { headers: adminHeaders });
+      const data = await res.json();
+      setUserDetailModal({ show: true, data, loading: false });
+    } catch (e) {
+      console.error(e);
+      setUserDetailModal({ show: false, data: null, loading: false });
+    }
+  };
 
   // ── Log system: SSE streaming + REST fallback ──────────────────
   const sseRef = useRef<EventSource | null>(null);
@@ -613,7 +640,9 @@ export default function AdminPage() {
                   ) : filteredUsers.length === 0 ? (
                     <div className="text-center py-16 text-slate-400 text-sm font-medium">No users match your filters</div>
                   ) : filteredUsers.map(u => (
-                    <div key={u.id} className="group flex items-center gap-4 px-5 py-3.5 hover:bg-slate-50/70 transition-colors">
+                    <div key={u.id}
+                      onClick={() => openUserDetail(u.id)}
+                      className="group flex items-center gap-4 px-5 py-3.5 hover:bg-slate-50/70 transition-colors cursor-pointer">
                       <div className="shrink-0 w-9 h-9 rounded-xl overflow-hidden bg-slate-100 flex items-center justify-center">
                         {u.profilePic
                           ? <img src={u.profilePic} alt={u.name} className="w-full h-full object-cover" />
@@ -1233,6 +1262,181 @@ export default function AdminPage() {
           </div>
         )}
       </AnimatePresence>
+      {/* User Detail Modal */}
+      <AnimatePresence>
+        {userDetailModal.show && (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            onClick={() => setUserDetailModal({ show: false, data: null, loading: false })}>
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              onClick={e => e.stopPropagation()}
+              className="w-full max-w-3xl max-h-[90vh] bg-white rounded-3xl shadow-2xl border-2 border-slate-100 flex flex-col overflow-hidden"
+            >
+              {userDetailModal.loading ? (
+                <div className="flex items-center justify-center h-64">
+                  <Loader2 className="w-8 h-8 animate-spin text-[var(--fun-blue)]" />
+                </div>
+              ) : userDetailModal.data ? (
+                <>
+                  {/* Modal Header */}
+                  <div className="shrink-0 flex items-center gap-4 px-6 py-5 border-b border-slate-100 bg-gradient-to-r from-blue-50 to-slate-50">
+                    <div className="w-14 h-14 rounded-2xl overflow-hidden bg-slate-100 flex items-center justify-center shrink-0 border-2 border-white shadow">
+                      {userDetailModal.data.user.profilePic
+                        ? <img src={userDetailModal.data.user.profilePic} alt="" className="w-full h-full object-cover" />
+                        : <span className="text-2xl font-black text-slate-400">{userDetailModal.data.user.name[0]?.toUpperCase()}</span>}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-xl font-black text-[var(--foreground)] truncate" style={{ fontFamily: "var(--font-outfit)" }}>
+                          {userDetailModal.data.user.name}
+                        </h2>
+                        {userDetailModal.data.user.isAdmin && <Crown className="w-4 h-4 text-amber-500 shrink-0" />}
+                      </div>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1">
+                        <span className="flex items-center gap-1 text-xs text-slate-500 font-medium"><Mail className="w-3 h-3" />{userDetailModal.data.user.email}</span>
+                        <span className="flex items-center gap-1 text-xs text-slate-500 font-medium"><Phone className="w-3 h-3" />{userDetailModal.data.user.mobile}</span>
+                        <span className="flex items-center gap-1 text-xs text-slate-500 font-medium"><Calendar className="w-3 h-3" />Joined {new Date(userDetailModal.data.user.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</span>
+                      </div>
+                    </div>
+                    <button onClick={() => setUserDetailModal({ show: false, data: null, loading: false })}
+                      className="shrink-0 p-2 hover:bg-white rounded-xl transition-colors">
+                      <X className="w-5 h-5 text-slate-400" />
+                    </button>
+                  </div>
+
+                  {/* Modal Body */}
+                  <div className="flex-1 overflow-y-auto p-6 space-y-5">
+
+                    {/* Client Intel */}
+                    {userDetailModal.data.user.clientIntel ? (() => {
+                      const ci = userDetailModal.data.user.clientIntel;
+                      return (
+                        <div className="space-y-4">
+                          <h3 className="text-xs font-black uppercase tracking-widest text-[var(--fun-blue)] flex items-center gap-2">
+                            <Activity className="w-3.5 h-3.5" /> Browser Intelligence
+                          </h3>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {/* Session */}
+                            <IntelCard title="🕐 Session" rows={[
+                              ["Timezone", ci.session?.timezone],
+                              ["Languages", ci.session?.languages?.join(", ")],
+                              ["Referrer", ci.session?.referrer || "Direct"],
+                              ["First Seen", ci.session?.firstSeen ? new Date(ci.session.firstSeen).toLocaleString("en-IN") : undefined],
+                            ]} />
+
+                            {/* Browser */}
+                            <IntelCard title="🌐 Browser" rows={[
+                              ["User Agent", ci.session?.userAgent],
+                              ["Language", ci.browser?.language],
+                              ["Vendor", ci.browser?.vendor],
+                              ["Webdriver", ci.browser?.webdriver ? "Yes ⚠️" : "No"],
+                            ]} />
+
+                            {/* Network */}
+                            <IntelCard title="📡 Network" rows={[
+                              ["Online", ci.network?.online ? "Yes" : "No"],
+                              ["Connection", ci.network?.connectionType],
+                              ["Downlink", ci.network?.downlink ? `${ci.network.downlink} Mbps` : undefined],
+                              ["RTT", ci.network?.rtt ? `${ci.network.rtt}ms` : undefined],
+                              ["Save Data", ci.network?.saveData ? "Yes" : "No"],
+                            ]} />
+
+                            {/* Device */}
+                            <IntelCard title="💻 Device" rows={[
+                              ["Platform", ci.environment?.platform],
+                              ["CPU Cores", ci.environment?.hardwareConcurrency],
+                              ["Device Memory", ci.environment?.deviceMemory ? `${ci.environment.deviceMemory} GB` : undefined],
+                              ["Touch Points", ci.environment?.maxTouchPoints],
+                              ["Cookies", ci.environment?.cookieEnabled ? "Enabled" : "Disabled"],
+                              ["Do Not Track", ci.environment?.doNotTrack ?? "Not set"],
+                            ]} />
+
+                            {/* Screen */}
+                            <IntelCard title="🖥️ Screen" rows={[
+                              ["Resolution", ci.screen ? `${ci.screen.width}×${ci.screen.height}` : undefined],
+                              ["Available", ci.screen ? `${ci.screen.availWidth}×${ci.screen.availHeight}` : undefined],
+                              ["Color Depth", ci.screen?.colorDepth ? `${ci.screen.colorDepth}-bit` : undefined],
+                              ["Pixel Ratio", ci.screen?.pixelRatio],
+                              ["Orientation", ci.screen?.orientation],
+                            ]} />
+
+                            {/* Graphics */}
+                            <IntelCard title="🎮 Graphics" rows={[
+                              ["WebGL", ci.graphics?.webgl ? "Supported" : "Not supported"],
+                              ["GPU Vendor", ci.graphics?.gpuVendor],
+                              ["GPU Renderer", ci.graphics?.gpuRenderer],
+                              ["WebGL Version", ci.graphics?.webglVersion],
+                            ]} />
+                          </div>
+
+                          {/* Capabilities */}
+                          <div className="bg-slate-50 rounded-2xl p-4">
+                            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">⚡ Capabilities</p>
+                            <div className="flex flex-wrap gap-2">
+                              {Object.entries(ci.capabilities || {}).map(([key, val]) => (
+                                <span key={key} className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                                  val ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-400"
+                                }`}>
+                                  {val ? "✓" : "✗"} {key}
+                                </span>
+                              ))}
+                              {(ci.storage ? Object.entries(ci.storage) : []).map(([key, val]) => (
+                                <span key={`s-${key}`} className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                                  val ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-400"
+                                }`}>
+                                  {val ? "✓" : "✗"} {key}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })() : (
+                      <div className="text-center py-6 text-slate-400 text-sm font-medium bg-slate-50 rounded-2xl">
+                        <Activity className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                        No browser intelligence collected yet
+                      </div>
+                    )}
+
+                    {/* Scan History */}
+                    <div>
+                      <h3 className="text-xs font-black uppercase tracking-widest text-[var(--fun-blue)] flex items-center gap-2 mb-3">
+                        <BarChart3 className="w-3.5 h-3.5" /> Scan History ({userDetailModal.data.results.length})
+                      </h3>
+                      {userDetailModal.data.results.length === 0 ? (
+                        <div className="text-center py-4 text-slate-400 text-sm bg-slate-50 rounded-2xl">No scans yet</div>
+                      ) : (
+                        <div className="space-y-2">
+                          {userDetailModal.data.results.map((r, i) => (
+                            <div key={i} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-100 group/scan hover:border-[var(--fun-blue)] transition-all">
+                              <div className={`shrink-0 w-10 h-10 rounded-xl flex items-center justify-center font-black text-white text-sm ${riskBg(r.riskLevel)}`}>
+                                {r.risk}%
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="text-xs text-slate-400 truncate">{r.skills?.slice(0, 5).join(", ")}{r.skills?.length > 5 ? ` +${r.skills.length - 5}` : ""}</div>
+                                <div className="text-[10px] text-slate-300 mt-0.5">{new Date(r.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</div>
+                              </div>
+                              {r.shareId && (
+                                <a href={`/results/${r.shareId}`} target="_blank" rel="noreferrer"
+                                  className="shrink-0 p-1.5 hover:bg-blue-100 rounded-lg opacity-0 group-hover/scan:opacity-100 transition-all">
+                                  <ExternalLink className="w-3.5 h-3.5 text-[var(--fun-blue)]" />
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              ) : null}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -1244,5 +1448,23 @@ function StatCard({ title, value, icon, color }: { title: string; value: string 
       <div className="text-2xl font-black text-[var(--foreground)]" style={{ fontFamily: "var(--font-outfit)" }}>{value}</div>
       <div className="text-xs text-[var(--muted-foreground)] font-bold uppercase tracking-wider mt-1">{title}</div>
     </motion.div>
+  );
+}
+
+function IntelCard({ title, rows }: { title: string; rows: [string, any][] }) {
+  const validRows = rows.filter(([, v]) => v !== undefined && v !== null && v !== "");
+  if (validRows.length === 0) return null;
+  return (
+    <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100">
+      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">{title}</p>
+      <dl className="space-y-1.5">
+        {validRows.map(([label, val]) => (
+          <div key={label} className="flex gap-2">
+            <dt className="text-[10px] font-bold text-slate-400 w-24 shrink-0 pt-0.5">{label}</dt>
+            <dd className="text-[11px] font-bold text-slate-700 break-all leading-snug">{String(val)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

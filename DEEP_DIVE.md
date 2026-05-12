@@ -13,7 +13,7 @@ The system implements a **Server-Sent Events (SSE)** streaming architecture to h
     1.  **Validation**: `Zod` validates the skill array and context parameters.
     2.  **Sanitization**: The `about` field is stripped of prompt-injection patterns using `sanitizeAbout()`.
     3.  **Stream Initiation**: The server flushes headers with `Content-Type: text/event-stream`.
-    4.  **Async Orchestration**: The `getClaudeAnalysis` function manages the internal pipeline, firing events back to the stream at every milestone (`ai_queries`, `search`, `research_done`, `ai_start`).
+    4.  **Async Orchestration**: The analysis function manages the internal pipeline, firing events back to the stream at every milestone (`ai_queries`, `search`, `research_done`, `ai_start`).
 
 ---
 
@@ -27,18 +27,18 @@ The system does not perform a literal search of user skills. Instead, it uses `g
 ### Phase 2: Vertical Content Extraction
 Once links are harvested, the **Playwright CDP** session performs deep-content extraction.
 - **Sequential Scraping**: To maintain stability on the WebSocket proxy, the system navigates articles one-by-one.
-- **DOM Distillation**: The `cleanResearch()` function performs a "lossy compression" of the HTML, removing all tags except paragraph-level text to maximize the information density within the **20,000 character context buffer**.
+- **DOM Distillation**: The `cleanResearch()` function performs a "lossy compression" of the HTML, removing all tags except paragraph-level text to maximize the information density within the context buffer.
 - **Domain Filtering**: Strict blacklists (e.g., social media, landing pages, login walls) ensure the AI only sees actual evidence.
 
 ---
 
-## 3. Analysis Logic: Anchor-Weighted Scoring
+## 3. Dynamic AI Routing (AWS Bedrock)
 
-The core reasoning in `bedrock.ts` implements a **Non-Linear Risk Assessment**.
+The system leverages a dynamic AI model registry built on **AWS Bedrock**.
 
-- **Anchor Skill Priority**: The system prompt forces Claude to identify "Anchors"—skills with high proficiency in AI-resistant niches.
-- **Risk Calculation**: Risk is derived from the **AI Growth Gradient** found in the research. If the research shows stagnation in the user's primary niche, the risk score is mathematically suppressed, regardless of how many "easy" skills the user has.
-- **Time Correlation**: The `time` (Projected Impact) is not a random number. It is an estimate of the "Capability Gap" between current AI and the user's expertise, derived from the article evidence.
+- **Role-Based Execution**: Models are categorized by roles (e.g., `reasoning`, `deep reasoning`, `embedding`, `reranking`, `utility`, `extraction`, `classification`).
+- **Dynamic Registry**: The Admin panel controls the enabled models, their roles, and their priority ranking without needing code deployments.
+- **Analysis Logic**: Risk is derived from the **AI Growth Gradient** found in the research. If the research shows stagnation in the user's primary niche, the risk score is mathematically suppressed. The `time` (Projected Impact) estimates the "Capability Gap" between current AI and the user's expertise based on empirical evidence.
 
 ---
 
@@ -47,33 +47,62 @@ The core reasoning in `bedrock.ts` implements a **Non-Linear Risk Assessment**.
 The frontend uses a specialized **Pipeline Progress** state in the Zustand store.
 
 - **Buffer Handling**: As SSE chunks arrive, the client uses a `TextDecoder` and a line-buffer to handle fragmented JSON packets.
-- **Dynamic Progress Labels**: The UI doesn't use hardcoded steps; it reflects the `searchesTotal` and `searchesDone` values sent by the server, allowing the UI to adapt to the complexity of the research task.
+- **Dynamic Progress Labels**: The UI reflects the `searchesTotal` and `searchesDone` values sent by the server, allowing the UI to adapt to the complexity of the research task.
 - **Persistence Logic**: Upon completion, the final result is saved to MongoDB and the user's `store` is updated with a `shareId`, enabling instant page reloading without data loss.
 
 ---
 
-## 5. Security Architecture
-- **Input Hardening**: The `about` text is sanitized to prevent prompt injection (`ignore previous instructions`, etc.).
-- **Token Security**: AWS credentials and MongoDB strings are managed exclusively via server-side environment variables, never exposed to the client bundle.
-- **CORS & Rate Limiting**: The API is restricted to the specific frontend origin, preventing unauthorized research execution.
+## 5. Security & Build Architecture
+
+### Client-Side Hardening
+To prevent reverse-engineering of the client logic, the build process utilizes a two-pass hardening stack:
+- **Terser Optimization**: Maximum dead-code elimination, stripping all console/debugger calls, collapsing variables, and mangling identifier names.
+- **JavaScript Obfuscator**: Applies RC4 string encoding (85% threshold), control flow flattening, dead code injection (20%), identifier shuffling, and opaque chunk naming to obscure the application logic. Source maps are strictly disabled in production.
+
+### Authentication & Fingerprinting
+- **Client Intelligence**: The system silently gathers deep device intelligence (`ClientIntel`—including WebGL specs, network downlink, hardware concurrency, and browser features) upon registration/login. This aids in session tracking and anomaly detection.
+- **Admin Authentication**: Admin endpoints require a strict `X-Admin-Key` header and password-based login to access telemetry and configuration.
 
 ---
 
-## 6. Data Schema: Persistence Layer
+## 6. Telemetry & Administration
+
+The system features a robust **Admin Dashboard** allowing real-time oversight:
+- **Live Logs**: An SSE stream connects directly to the server's logger (using a Redis/memory ring buffer in dev, and AWS CloudWatch in production).
+- **AI Model Management**: Real-time pinging of Bedrock models to check latency, enabling/disabling instances, role assignment, and an integrated chat sandbox for prompt testing.
+- **User Insights**: Comprehensive view of user demographics, their latest scan scores, and their exact browser/device telemetry (`ClientIntel`).
+
+---
+
+## 7. Data Schema: Persistence Layer
+
+### User Model
+```typescript
+{
+  name: String,
+  mobile: String,
+  email: String,
+  password: String,      // Optional
+  profilePic: String,
+  isAdmin: Boolean,
+  clientIntel: Object,   // Deep browser fingerprint & session data
+  createdAt: Date
+}
+```
 
 ### AnalysisResult Model
 ```typescript
 {
-  shareId: String,       // Unique 6-char public ID
-  userId: ObjectId,      // Optional link to User profile
+  shareId: String,       // Unique public link ID
+  userId: ObjectId,      // Link to User profile
   skills: Array,         // User's skill portfolio
-  proficiency: Map,      // 0-100 normalized scores
-  context: Object,       // WorkType, Enrollment, etc.
+  proficiency: Map,      // Normalized scores
+  context: Object,       // Work context details
   risk: Number,          // 10-95 percentage
-  time: Number,          // 0.5-8.0 year estimate
-  summary: String,       // Claude's deep-dive synthesis
+  time: Number,          // Timeline estimate
+  summary: String,       // AI's deep-dive synthesis
   news: Array,           // Evidence-based industry findings
-  analyzedAt: Date       // ISO Timestamp
+  analyzedAt: Date
 }
 ```
-The schema is designed for **atomic updates**, ensuring that "Try Again" runs overwrite the previous result to keep the user's history clean.
+The schema ensures atomic updates, where "Try Again" scenarios overwrite previous results to maintain a clean history per user.
