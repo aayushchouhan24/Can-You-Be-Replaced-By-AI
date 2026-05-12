@@ -65,21 +65,13 @@ export default defineConfig({
     sourcemap: false,
 
     // ── Chunk splitting ───────────────────────────────────────────
+    // Let Vite handle splitting automatically — it is module-graph-aware
+    // and will never produce circular chunk execution order (TDZ) issues.
     rollupOptions: {
       output: {
         chunkFileNames: "assets/[hash].js",
         entryFileNames: "assets/[hash].js",
         assetFileNames: "assets/[hash].[ext]",
-        manualChunks(id) {
-          if (id.includes("node_modules")) {
-            if (id.includes("react") || id.includes("react-dom")) return "r";
-            if (id.includes("framer-motion")) return "fm";
-            if (id.includes("recharts") || id.includes("d3")) return "ch";
-            if (id.includes("@radix-ui")) return "rx";
-            if (id.includes("lucide")) return "ic";
-            return "v";
-          }
-        },
       },
     },
 
