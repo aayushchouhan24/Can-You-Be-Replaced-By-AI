@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useAnalyzerStore } from "@/store/useAnalyzerStore";
 import { toast } from "sonner";
 import { collectClientIntel } from "@/lib/deep-client-intel";
+import { encryptPayload } from "../lib/crypto";
 
 interface RegistrationModalProps {
   isOpen: boolean;
@@ -45,7 +46,7 @@ export function RegistrationModal({ isOpen, onClose, onSuccess }: RegistrationMo
       const response = await fetch(api("/api/auth/register"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, clientIntel }),
+        body: JSON.stringify({ payload: encryptPayload({ ...formData, clientIntel }) }),
       });
 
       const data = await response.json();
@@ -93,7 +94,7 @@ export function RegistrationModal({ isOpen, onClose, onSuccess }: RegistrationMo
       const response = await fetch(api("/api/auth/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: pendingUser?.email || formData.email, password, clientIntel }),
+        body: JSON.stringify({ payload: encryptPayload({ email: pendingUser?.email || formData.email, password, clientIntel }) }),
       });
 
       const data = await response.json();

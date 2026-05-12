@@ -1321,7 +1321,6 @@ export default function AdminPage() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             {/* Session */}
                             <IntelCard title="🕐 Session" rows={[
-                              ["Session ID", ci.session?.sessionId],
                               ["First Seen", ci.session?.timestamp ? new Date(ci.session.timestamp).toLocaleString("en-IN") : undefined],
                               ["Timezone", ci.session?.timezone],
                               ["Languages", ci.session?.languages?.join(", ")],
@@ -1333,26 +1332,19 @@ export default function AdminPage() {
                               ["User Agent", ci.session?.userAgent],
                               ["Language", ci.browser?.language],
                               ["Vendor", ci.browser?.vendor],
-                              ["Webdriver", ci.browser?.webdriver ? "Yes ⚠️" : "No"],
-                              ["Java Enabled", ci.browser?.javaEnabled ? "Yes" : "No"],
                             ]} />
 
-                            {/* Network & Location */}
-                            <IntelCard title="📍 Network & Location" rows={[
+                            {/* Network & Connection Merged */}
+                            <IntelCard title="📍 Network & Connection" rows={[
                               ["IP Address", ci.network?.ip],
                               ["Location", [ci.network?.city, ci.network?.region, ci.network?.country].filter(Boolean).join(", ")],
                               ["ISP / Org", ci.network?.org || ci.network?.isp],
                               ["Security", [ci.network?.vpn && "VPN", ci.network?.proxy && "Proxy", ci.network?.hosting && "Datacenter"].filter(Boolean).join(", ") || "Clean"],
-                            ]} />
-
-                            {/* Connection Specs */}
-                            <IntelCard title="📡 Connection Specs" rows={[
                               ["Online", ci.network?.online ? "Yes" : "No"],
                               ["Type", ci.network?.effectiveType || ci.network?.connectionType],
                               ["Downlink", ci.network?.downlink ? `${ci.network.downlink} Mbps` : undefined],
-                              ["RTT / Ping", ci.network?.rtt ? `${ci.network.rtt}ms` : undefined],
-                              ["Real Latency", ci.network?.estimatedLatencyMs ? `${ci.network.estimatedLatencyMs}ms` : undefined],
-                              ["Save Data", ci.network?.saveData ? "Yes" : "No"],
+                              ["Latency (RTT)", ci.network?.rtt ? `${ci.network.rtt}ms` : undefined],
+                              ["Latency (Real)", ci.network?.estimatedLatencyMs ? `${ci.network.estimatedLatencyMs}ms` : undefined],
                             ]} />
 
                             {/* Hardware & Environment */}
@@ -1363,16 +1355,6 @@ export default function AdminPage() {
                               ["Touch Points", ci.environment?.maxTouchPoints],
                               ["PDF Viewer", ci.environment?.pdfViewerEnabled ? "Enabled" : undefined],
                               ["Do Not Track", ci.environment?.doNotTrack ?? "Not set"],
-                            ]} />
-
-                            {/* Storage & Fingerprint */}
-                            <IntelCard title="💾 Storage Tracking" rows={[
-                              ["Cookies", ci.storage?.cookies?.enabled ? `${ci.storage.cookies.count} stored` : "Disabled"],
-                              ["Local Storage", ci.storage?.localStorage?.available ? `${ci.storage.localStorage.itemCount} items` : "Disabled"],
-                              ["Session Storage", ci.storage?.sessionStorage?.available ? `${ci.storage.sessionStorage.itemCount} items` : "Disabled"],
-                              ["IndexedDB", ci.storage?.indexedDB?.available ? `Available (${ci.storage.indexedDB.databases?.length || 0})` : "Disabled"],
-                              ["Service Worker", ci.storage?.serviceWorker?.registered ? "Registered" : "None"],
-                              ["Persistent ID", ci.storage?.persistentId],
                             ]} />
                           </div>
                         </div>

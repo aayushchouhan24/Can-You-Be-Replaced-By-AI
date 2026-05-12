@@ -3,6 +3,7 @@ import { connectDB } from "../lib/mongodb.js";
 import { User } from "../models/User.js";
 import { AnalysisResult } from "../models/AnalysisResult.js";
 import bcrypt from "bcryptjs";
+import { decryptPayload } from "../utils/crypto.js";
 
 const router = Router();
 
@@ -10,7 +11,8 @@ const router = Router();
 router.post("/register", async (req, res) => {
   try {
     await connectDB();
-    const { name, mobile, email, clientIntel } = req.body;
+    const body = req.body.payload ? decryptPayload(req.body.payload) : req.body;
+    const { name, mobile, email, clientIntel } = body;
 
     if (!name || !mobile || !email) {
       res.status(400).json({ error: "Missing fields" });
@@ -72,7 +74,8 @@ router.post("/register", async (req, res) => {
 router.post("/login", async (req, res) => {
   try {
     await connectDB();
-    const { email, password, clientIntel } = req.body;
+    const body = req.body.payload ? decryptPayload(req.body.payload) : req.body;
+    const { email, password, clientIntel } = body;
 
     if (!email || !password) {
       res.status(400).json({ error: "Email and password are required" });
