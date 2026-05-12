@@ -26,18 +26,16 @@ export default defineConfig({
           stringArrayIndexShift: true,
           stringArrayRotate: true,
           stringArrayShuffle: true,
-          stringArrayWrappersCount: 3,
-          stringArrayWrappersChainedCalls: true,
-          stringArrayWrappersParametersMaxCount: 5,
-          stringArrayWrappersType: "function",
+          stringArrayWrappersCount: 1,
+          stringArrayWrappersChainedCalls: false,
+          stringArrayWrappersParametersMaxCount: 2,
+          stringArrayWrappersType: "variable",
 
           // ── Control flow ─────────────────────────────────────
-          controlFlowFlattening: true,
-          controlFlowFlatteningThreshold: 0.5, // balance size vs security
+          controlFlowFlattening: false,
 
           // ── Dead / junk code injection ───────────────────────
-          deadCodeInjection: true,
-          deadCodeInjectionThreshold: 0.2,
+          deadCodeInjection: false,
 
           // ── Number & unicode obfuscation ─────────────────────
           numbersToExpressions: true,
