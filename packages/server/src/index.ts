@@ -1,14 +1,12 @@
 import "dotenv/config";
 import { initLogSystem } from "./lib/logger.js";
-// Sentry instrument MUST be the first import — initializes before everything else
-import "./instrument.js";
 import * as Sentry from "@sentry/node";
 
 import express from "express";
 import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 
 import authRoutes from "./routes/auth.js";
 import analyzeRoutes from "./routes/analyze.js";
@@ -24,6 +22,9 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+
+// ── Trust Proxy (required for X-Forwarded-For) ──
+app.set("trust proxy", 1);
 
 // ── Middleware ──
 const allowedOrigins = [
@@ -64,7 +65,7 @@ if (config.isProd) {
     max: 3,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => req.ip || "unknown",
+    keyGenerator: (req, res) => ipKeyGenerator(req, res),
     message: { error: "RATE_LIMIT_DAILY", message: "You've used all 3 free analyses for today. Come back tomorrow!" },
   });
 
@@ -104,10 +105,10 @@ app.get("/api/health", (_req, res) => {
 });
 
 // ── Production: Serve Vite build (local only — CloudFront serves in AWS) ──
-if (process.env.NODE_ENV === "production") {
+if (process.env.NODE_ENV === "production" && process.env.SERVE_STATIC_CLIENT === "true") {
   const clientDist = path.join(__dirname, "../../client/dist");
   app.use(express.static(clientDist));
-  app.get("/{*path}", (_req, res) => {
+  app.get("*", (_req, res) => {
     res.sendFile(path.join(clientDist, "index.html"));
   });
 }

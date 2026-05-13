@@ -5,7 +5,7 @@
 # ═══════════════════════════════════════════════════════════════
 
 # ── Stage 1: Builder ──
-FROM node:20-slim AS builder
+FROM node:22-slim AS builder
 
 WORKDIR /app
 
@@ -22,7 +22,7 @@ RUN npm install --workspace=packages/server --include-workspace-root --ignore-sc
 RUN npm run build --workspace=packages/server
 
 # ── Stage 2: Production Runtime ──
-FROM node:20-slim AS runtime
+FROM node:22-slim AS runtime
 
 WORKDIR /app
 
@@ -73,4 +73,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:4000/api/health || exit 1
 
 # Default: run the API server. Override in ECS task def for worker.
-CMD ["node", "packages/server/dist/index.js"]
+CMD ["node", "--import", "./packages/server/dist/instrument.js", "packages/server/dist/index.js"]

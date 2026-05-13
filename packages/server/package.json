@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "dev:worker": "tsx watch src/worker.ts",
+    "dev": "tsx watch --import ./src/instrument.ts src/index.ts",
+    "dev:worker": "tsx watch --import ./src/instrument.ts src/worker.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
-    "start:worker": "node dist/worker.js",
+    "start": "node --import ./dist/instrument.js dist/index.js",
+    "start:worker": "node --import ./dist/instrument.js dist/worker.js",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
