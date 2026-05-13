@@ -6,7 +6,7 @@ import express from "express";
 import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
-import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import rateLimit from "express-rate-limit";
 
 import authRoutes from "./routes/auth.js";
 import analyzeRoutes from "./routes/analyze.js";
@@ -65,7 +65,6 @@ if (config.isProd) {
     max: 3,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req, res) => ipKeyGenerator(req, res),
     message: { error: "RATE_LIMIT_DAILY", message: "You've used all 3 free analyses for today. Come back tomorrow!" },
   });
 
