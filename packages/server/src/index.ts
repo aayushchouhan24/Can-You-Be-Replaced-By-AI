@@ -31,6 +31,7 @@ const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:3001",
   "https://skills.aayushchouhan.in",
+  "https://api.skills.aayushchouhan.in",
 ];
 app.use(cors({
   origin: (origin, callback) => {
