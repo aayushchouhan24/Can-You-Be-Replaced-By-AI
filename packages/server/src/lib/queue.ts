@@ -24,8 +24,9 @@ export async function addAnalysisJob(data: {
   proficiency: Record<string, number>;
   context: Record<string, unknown>;
   userId?: string;
-}) {
+}, jobId?: string) {
   const job = await analysisQueue.add("analyze", data, {
+    jobId,
     priority: data.skills.length > 20 ? 2 : 1, // More skills = slightly lower priority (takes longer)
   });
   return job.id!;

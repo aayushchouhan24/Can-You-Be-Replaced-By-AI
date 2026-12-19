@@ -26,10 +26,13 @@ export interface QueryDef {
 }
 
 export async function connectToBrowser() {
-  const browser = await chromium.connectOverCDP({
-    endpointURL: `ws://${SERVER_IP}/devtools/browser`,
-    headers: { "x-api-key": API_KEY },
-  });
+  // Remote Obscura browser when configured, otherwise a local headless Chromium (one per search worker).
+  const browser = SERVER_IP
+    ? await chromium.connectOverCDP({
+        endpointURL: `ws://${SERVER_IP}/devtools/browser`,
+        headers: { "x-api-key": API_KEY },
+      })
+    : await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
   const ctx = await browser.newContext({
     userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
   });

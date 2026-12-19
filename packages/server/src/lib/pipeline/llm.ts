@@ -12,6 +12,7 @@ import {
 import { config } from "../config.js";
 import { getEnabledModels } from "../model-registry.js";
 import type { ModelType } from "../model-registry.js";
+import { currentUserLLM, callUserLLM, embedWithUserLLM } from "../user-llm.js";
 
 const bedrock = new BedrockRuntimeClient({
   region: config.aws.region,
@@ -70,6 +71,10 @@ export async function callTypedLLM(
   opts: { maxTokens?: number; temperature?: number } = {}
 ): Promise<string | null> {
   const { maxTokens = 4096, temperature = 0.1 } = opts;
+
+  // A user's own key (Settings) replaces Bedrock for this job; there is no failover between providers.
+  const userLLM = currentUserLLM();
+  if (userLLM) return callUserLLM(userLLM, system, prompt, { maxTokens, temperature });
 
   // Fetch the priority-ordered model list for this type from registry
   const allModelIds = await getEnabledModels(type);
@@ -180,6 +185,8 @@ export async function callLLM(
  * Returns a float array (the embedding vector) or null on failure.
  */
 export async function embedText(text: string): Promise<number[] | null> {
+  const userLLM = currentUserLLM();
+  if (userLLM) return embedWithUserLLM(userLLM, text);
   const allIds = await getEnabledModels("embedding");
   const MODEL_IDS = allIds.filter(id => !_blacklistedModels.has(id));
   if (MODEL_IDS.length === 0) {

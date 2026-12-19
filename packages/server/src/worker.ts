@@ -8,6 +8,7 @@ import { AnalysisResult } from "./models/AnalysisResult.js";
 import { getClaudeAnalysis } from "./lib/bedrock.js";
 import type { ProgressEvent } from "./lib/pipeline/types.js";
 import { initLogSystem } from "./lib/logger.js";
+import { keyFor, forgetKey, withUserLLM } from "./lib/user-llm.js";
 
 const WORKER_ID = crypto.randomBytes(4).toString("hex");
 const CONCURRENCY = 2;
@@ -139,7 +140,7 @@ async function processAnalysisJob(job: Job) {
   console.log(`${JOB_TAG} ▶ Calling getClaudeAnalysis...`);
   let claudeResult;
   try {
-    claudeResult = await getClaudeAnalysis(skills, proficiency, context, onProgress);
+    claudeResult = await withUserLLM(keyFor(String(job.id)), () => getClaudeAnalysis(skills, proficiency, context, onProgress));
   } catch (pipelineError) {
     const msg = (pipelineError as Error).message;
     const stack = (pipelineError as Error).stack;
@@ -223,10 +224,12 @@ async function main() {
   });
 
   worker.on("completed", (job) => {
+    forgetKey(String(job.id));
     console.log(`[Worker ${WORKER_ID}] ✅ Job ${job.id} COMPLETED`);
   });
 
   worker.on("failed", (job, err) => {
+    if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) forgetKey(String(job.id));
     console.error(`[Worker ${WORKER_ID}] ❌ Job ${job?.id} FAILED: ${err.message}`);
     console.error(`[Worker ${WORKER_ID}] Stack: ${err.stack}`);
   });

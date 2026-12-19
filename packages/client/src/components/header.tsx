@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bot, User, LogOut, Settings, ChevronDown } from "lucide-react";
+import { Bot, User, LogOut, Settings, ChevronDown, KeyRound } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAnalyzerStore } from "@/store/useAnalyzerStore";
 import { Button } from "@/components/ui/button";
 import { ProfileModal } from "./profile-modal";
+import { AiKeyModal } from "./ai-key-modal";
 
 export function Header() {
   const { user, setUser, reset } = useAnalyzerStore();
@@ -34,6 +35,12 @@ export function Header() {
         </Link>
 
         <div className="flex items-center gap-4">
+          <button
+            onClick={() => useAnalyzerStore.getState().setAiKeyOpen(true)}
+            className="flex items-center gap-1.5 text-xs font-black text-slate-500 hover:text-[var(--fun-blue)] transition-colors uppercase tracking-wider"
+          >
+            <KeyRound className="w-4 h-4" /> AI key
+          </button>
           {user ? (
             <div className="flex items-center gap-4">
               {user.isAdmin && (
@@ -127,6 +134,7 @@ export function Header() {
       </div>
     </header>
 
+      <AiKeyModal />
       <ProfileModal 
         isOpen={isProfileOpen} 
         onClose={() => setIsProfileOpen(false)} 

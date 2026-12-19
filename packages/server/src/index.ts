@@ -108,7 +108,7 @@ app.get("/api/health", (_req, res) => {
 if (process.env.NODE_ENV === "production" && process.env.SERVE_STATIC_CLIENT === "true") {
   const clientDist = path.join(__dirname, "../../client/dist");
   app.use(express.static(clientDist));
-  app.get("*", (_req, res) => {
+  app.get("/{*splat}", (_req, res) => { // Express 5 syntax for "every other path"
     res.sendFile(path.join(clientDist, "index.html"));
   });
 }
@@ -123,6 +123,8 @@ app.listen(PORT, async () => {
   console.log(`Server running on http://localhost:${PORT}`);
   // Seed model registry from env on first boot
   seedModelsFromEnv().catch(e => console.error("[Seed] Failed:", e));
+  // Single-container hosting: run the job worker in this process (it must share memory with the user-key store).
+  if (process.env.INLINE_WORKER === "true") await import("./worker.js");
 });
 
 export default app;

@@ -1,9 +1,11 @@
+import crypto from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { addAnalysisJob } from "../lib/queue.js";
 import { AnalysisResult } from "../models/AnalysisResult.js";
 import { connectDB } from "../lib/mongodb.js";
 import { config } from "../lib/config.js";
+import { UserLLMSchema, rememberKey } from "../lib/user-llm.js";
 
 const router = Router();
 
@@ -20,6 +22,7 @@ const AnalyzeInputSchema = z.object({
     about: z.string().max(300).default(""),
   }),
   userId: z.string().optional(),
+  llm: UserLLMSchema.optional(), // the user's own AI key from Settings; kept in memory for this job only
 });
 
 // ─── Sanitize about text to prevent prompt injection ───
@@ -73,14 +76,22 @@ router.post("/", async (req, res) => {
       }
     }
 
+    if (!input.llm && !config.aws.accessKeyId) {
+      res.status(400).json({ error: "NO_AI_KEY", message: "Add your AI API key in Settings to run an analysis." });
+      return;
+    }
+
     console.log("[Analyze] Queuing job for: " + input.skills.length + " skills");
 
+    // The key is stored before the job exists, so the worker can never pick the job up without it.
+    const newId = crypto.randomUUID();
+    if (input.llm) rememberKey(newId, input.llm);
     const jobId = await addAnalysisJob({
       skills: input.skills,
       proficiency: input.proficiency,
       context: input.context,
       userId: input.userId,
-    });
+    }, newId);
 
     console.log("[Analyze] Job queued: " + jobId);
     res.json({ jobId });

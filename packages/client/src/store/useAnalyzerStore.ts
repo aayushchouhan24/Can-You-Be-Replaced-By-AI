@@ -1,3 +1,4 @@
+import { loadAiKey } from "@/lib/ai-key";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Context, AnalysisResult } from "@/types";
@@ -58,6 +59,8 @@ interface AnalyzerState {
   // ─── Modal State ───
   isAuthModalOpen: boolean;
   setAuthModalOpen: (isOpen: boolean) => void;
+  isAiKeyOpen: boolean;
+  setAiKeyOpen: (isOpen: boolean) => void;
 }
 
 const defaultContext: Context = {
@@ -94,6 +97,8 @@ export const useAnalyzerStore = create<AnalyzerState>()(
       setUser: (user) => set({ user }),
       isAuthModalOpen: false,
       setAuthModalOpen: (isOpen) => set({ isAuthModalOpen: isOpen }),
+      isAiKeyOpen: false,
+      setAiKeyOpen: (isOpen) => set({ isAiKeyOpen: isOpen }),
       rateLimited: false,
       dismissRateLimit: () => set({ rateLimited: false }),
 
@@ -187,6 +192,7 @@ export const useAnalyzerStore = create<AnalyzerState>()(
               proficiency: profPercent,
               context: apiContext,
               userId: user?.id,
+              llm: loadAiKey() ?? undefined,
             }),
           });
 
@@ -198,6 +204,10 @@ export const useAnalyzerStore = create<AnalyzerState>()(
 
           if (!response.ok) {
             const err = await response.json();
+            if (err.error === "NO_AI_KEY") {
+              set({ isLoading: false, isAiKeyOpen: true });
+              return;
+            }
             throw new Error(err.error || "Analysis failed");
           }
 
