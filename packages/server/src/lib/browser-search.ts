@@ -160,7 +160,7 @@ export async function executeSearches(
   const total = queries.length;
   const searchResults: { query: string; snippet: string }[] = [];
   const allLinks: string[] = [];
-  const PARALLEL = 8;
+  const PARALLEL = Number(process.env.SEARCH_PARALLEL) || 8; // each search opens a browser; small hosts (512 MB) need 1-2
 
   // Process in parallel batches
   for (let batch = 0; batch < total; batch += PARALLEL) {
